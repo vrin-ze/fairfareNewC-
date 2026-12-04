@@ -1,0 +1,2635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FairFare - Mobile PUJ Fare Calculator</title>
+
+  <!-- Always initialize in light mode on page load -->
+  <script>
+    (function () {
+      document.documentElement.setAttribute('data-bs-theme', 'light');
+      try {
+        localStorage.removeItem('fairfare_theme');
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet CSS for OpenStreetMap -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f4f6f9;
+      color: #212529;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    .small, small {
+      font-size: 0.9rem !important;
+    }
+
+    #map {
+      height: 270px;
+      width: 100%;
+      border-radius: 12px;
+      z-index: 1;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+      border-radius: 12px;
+      padding: 6px 12px;
+    }
+
+    .card {
+      border-radius: 16px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05) !important;
+      overflow: hidden;
+    }
+
+    .card-header {
+      border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+      border-top-left-radius: inherit;
+      border-top-right-radius: inherit;
+      font-size: 1rem;
+    }
+
+    .form-select,
+    .form-control {
+      border-color: rgba(15, 23, 42, 0.14);
+      font-size: 0.98rem;
+    }
+
+    .form-select:focus,
+    .form-control:focus {
+      border-color: #0d6efd;
+      box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.12);
+    }
+
+    .btn-counter {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      line-height: 1;
+      padding: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-counter:active {
+      transform: scale(0.95);
+    }
+
+    /* Fill while tapped on touch/mobile, then clear back to outline */
+    .btn-counter.btn-outline-primary:active,
+    .btn-counter.btn-outline-primary.is-tapped {
+      background-color: #0d6efd !important;
+      color: #ffffff !important;
+      border-color: #0d6efd !important;
+      box-shadow: none !important;
+    }
+
+    .btn-counter.btn-outline-secondary:active,
+    .btn-counter.btn-outline-secondary.is-tapped {
+      background-color: #6c757d !important;
+      color: #ffffff !important;
+      border-color: #6c757d !important;
+      box-shadow: none !important;
+    }
+
+    /* Prevent touch devices from keeping filled :hover/:focus styles after tapping */
+    @media (hover: none) and (pointer: coarse) {
+      .btn-counter.btn-outline-primary:not(.is-tapped):hover,
+      .btn-counter.btn-outline-primary:not(.is-tapped):focus,
+      .btn-counter.btn-outline-primary:not(.is-tapped):focus-visible {
+        background-color: transparent !important;
+        color: #0d6efd !important;
+        border-color: #0d6efd !important;
+        box-shadow: none !important;
+      }
+
+      .btn-counter.btn-outline-secondary:not(.is-tapped):hover,
+      .btn-counter.btn-outline-secondary:not(.is-tapped):focus,
+      .btn-counter.btn-outline-secondary:not(.is-tapped):focus-visible {
+        background-color: transparent !important;
+        color: #6c757d !important;
+        border-color: #6c757d !important;
+        box-shadow: none !important;
+      }
+    }
+
+    .counter-input {
+      width: 44px;
+      height: 36px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1rem;
+      border-radius: 9px !important;
+      padding: 0.15rem 0.25rem;
+      font-variant-numeric: tabular-nums;
+      background-color: #ffffff;
+      -moz-appearance: textfield;
+    }
+
+    .counter-input::-webkit-outer-spin-button,
+    .counter-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .passenger-icon {
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .passenger-icon-lg {
+      width: 30px;
+      height: 30px;
+    }
+
+    /* Regular: Brand Blue (#0a53bf) */
+    .icon-regular {
+      color: #0a53bf;
+    }
+
+    /* Student: Fresh Green (#198754) */
+    .icon-student {
+      color: #198754;
+    }
+
+    /* Senior Citizen: Warm Amber (#b45309) */
+    .icon-senior {
+      color: #b45309;
+    }
+
+    /* PWD: Accessible Cyan/Teal (#0e7490) */
+    .icon-pwd {
+      color: #0e7490;
+    }
+
+    /* Dark Mode adjustments for richer, deeper icon tones */
+    [data-bs-theme="dark"] .icon-regular {
+      color: #2f81f7;
+    }
+
+    [data-bs-theme="dark"] .icon-student {
+      color: #2ea043;
+    }
+
+    [data-bs-theme="dark"] .icon-senior {
+      color: #d29922;
+    }
+
+    [data-bs-theme="dark"] .icon-pwd {
+      color: #1f9fb8;
+    }
+
+    .breakdown-line {
+      color: #495057;
+    }
+
+    [data-bs-theme="dark"] .breakdown-line {
+      color: #c9d1d9;
+    }
+
+    .trip-meta-icon {
+      width: 13px;
+      height: 13px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+      color: currentColor;
+    }
+
+    .mode-toggle-btn {
+      border-radius: 12px !important;
+      padding: 10px 8px !important;
+      white-space: normal !important;
+      line-height: 1.25 !important;
+      flex: 1 1 0% !important;
+      min-width: 0 !important;
+      font-size: 0.85rem !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+      gap: 6px !important;
+    }
+
+    @media (min-width: 400px) {
+      .mode-toggle-btn {
+        padding: 11px 12px !important;
+        font-size: 0.92rem !important;
+      }
+    }
+
+    .reminder-box {
+      background-color: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    [data-bs-theme="dark"] .reminder-box {
+      background-color: #21262d;
+      border-color: rgba(240, 246, 252, 0.14);
+    }
+
+    .hero-subtext {
+      opacity: 0.94 !important;
+      font-size: 0.94rem !important;
+    }
+
+    .receipt-card {
+      border-left: 5px solid #0d6efd;
+      background-color: #ffffff;
+    }
+
+    .history-item, .report-item {
+      border-left: 4px solid #d95d39;
+      transition: transform 0.15s ease-in-out;
+    }
+
+    .report-item {
+      border-left-color: #dc3545;
+    }
+
+    .text-history {
+      color: #d95d39 !important;
+    }
+
+    .section-accent-rights {
+      border-left: 4px solid #ffc107;
+    }
+
+    .section-accent-about {
+      border-left: 4px solid #0dcaf0;
+    }
+
+    .section-accent-sources {
+      border-left: 4px solid #198754;
+    }
+
+    .section-accent-terms {
+      border-left: 4px solid #6c757d;
+    }
+
+    .text-matrix {
+      color: #6f42c1 !important;
+    }
+
+    .matrix-thead-accent th {
+      background-color: #6f42c1 !important;
+      border-color: #5a32a3 !important;
+      color: #ffffff !important;
+      vertical-align: middle;
+    }
+
+    .matrix-first-row-col {
+      border-right: 1px solid rgba(255, 255, 255, 0.28) !important;
+    }
+
+    .matrix-first-row-col:last-child {
+      border-right: 0 !important;
+    }
+
+    .matrix-table-fixed {
+      table-layout: fixed;
+      width: 100%;
+    }
+
+    .menu-link-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-radius: 12px;
+      color: #212529;
+      text-decoration: none;
+      background-color: #f8f9fa;
+      margin-bottom: 10px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      transition: background-color 0.2s ease;
+      border: 1px solid #e9ecef;
+    }
+
+    .menu-link-btn:hover, .menu-link-btn:active {
+      background-color: #e9ecef;
+      color: #0d6efd;
+    }
+
+    .field-error-highlight {
+      border: 2px solid #dc3545 !important;
+      box-shadow: 0 0 8px rgba(220, 53, 69, 0.25) !important;
+    }
+
+    .field-alert-msg {
+      font-size: 0.9rem;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+
+    .law-link {
+      color: #0b5ed7;
+      text-decoration: underline;
+      font-weight: 700;
+    }
+
+    .law-link:hover {
+      color: #084298;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-banner {
+      position: relative;
+      overflow: hidden;
+      background-image: linear-gradient(135deg, #0b5ed7 0%, #0945a5 100%);
+      border-radius: 0 0 22px 22px;
+      padding-top: 1.4rem !important;
+      padding-bottom: 1.55rem !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .hero-banner h1 {
+      font-size: 1.38rem !important;
+      line-height: 1.3;
+      text-wrap: balance;
+      letter-spacing: -0.015em;
+    }
+
+    .hero-banner .hero-subtext {
+      max-width: 36rem;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      line-height: 1.55;
+    }
+
+    /* Dark Mode */
+    [data-bs-theme="dark"] body {
+      background-color: #0d1117;
+      color: #f0f6fc;
+    }
+
+    [data-bs-theme="dark"] .card {
+      background-color: #161b22;
+      border-color: rgba(240, 246, 252, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+      overflow: hidden;
+    }
+
+    [data-bs-theme="dark"] .card-header {
+      background-color: #161b22 !important;
+      border-bottom-color: rgba(240, 246, 252, 0.12) !important;
+    }
+
+    [data-bs-theme="dark"] .form-select,
+    [data-bs-theme="dark"] .form-control {
+      background-color: #21262d;
+      color: #f0f6fc;
+      border-color: rgba(240, 246, 252, 0.22);
+      color-scheme: dark;
+    }
+
+    [data-bs-theme="dark"] select,
+    [data-bs-theme="dark"] option {
+      color-scheme: dark;
+    }
+
+    [data-bs-theme="dark"] .form-select option {
+      background-color: #161b22;
+      color: #f0f6fc;
+    }
+
+    [data-bs-theme="dark"] .bg-white,
+    [data-bs-theme="dark"] .modal-content,
+    [data-bs-theme="dark"] .offcanvas {
+      background-color: #161b22 !important;
+      color: #f0f6fc;
+      color-scheme: dark;
+    }
+
+    [data-bs-theme="dark"] .bg-light,
+    [data-bs-theme="dark"] .btn-group.bg-light {
+      background-color: #21262d !important;
+      color: #f0f6fc;
+    }
+
+    [data-bs-theme="dark"] .menu-link-btn {
+      background-color: #21262d;
+      border-color: rgba(240, 246, 252, 0.14);
+      color: #f0f6fc;
+    }
+
+    [data-bs-theme="dark"] .text-dark {
+      color: #f0f6fc !important;
+    }
+
+    [data-bs-theme="dark"] .receipt-card {
+      background-color: #161b22;
+    }
+
+    [data-bs-theme="dark"] .modal-header,
+    [data-bs-theme="dark"] .modal-footer,
+    [data-bs-theme="dark"] .offcanvas-header,
+    [data-bs-theme="dark"] .border-bottom,
+    [data-bs-theme="dark"] .border-top {
+      border-color: rgba(240, 246, 252, 0.14) !important;
+    }
+    [data-bs-theme="dark"] .menu-link-btn:hover,
+    [data-bs-theme="dark"] .menu-link-btn:active {
+      background-color: #2d333b;
+      border-color: rgba(110, 168, 254, 0.45);
+      color: #79c0ff;
+    }
+
+    [data-bs-theme="dark"] .history-item {
+      border-left-color: #ff8a65;
+    }
+
+    [data-bs-theme="dark"] .report-item {
+      border-left-color: #ffa198;
+    }
+
+    [data-bs-theme="dark"] .section-accent-rights {
+      border-left-color: #ffd43b;
+    }
+
+    [data-bs-theme="dark"] .section-accent-about {
+      border-left-color: #67e8f9;
+    }
+
+    [data-bs-theme="dark"] .section-accent-sources {
+      border-left-color: #7ee787;
+    }
+
+    [data-bs-theme="dark"] .section-accent-terms {
+      border-left-color: #adb5bd;
+    }
+
+    [data-bs-theme="dark"] .table-primary {
+      --bs-table-bg: #13294b;
+      --bs-table-color: #e6edf3;
+      --bs-table-border-color: #24477a;
+    }
+
+    [data-bs-theme="dark"] .matrix-thead-accent th {
+      background-color: #4c2a85 !important;
+      border-color: #6f42c1 !important;
+      color: #f3e8ff !important;
+    }
+
+    [data-bs-theme="dark"] .text-muted,
+    [data-bs-theme="dark"] .text-white-50 {
+      color: #b1bac4 !important;
+    }
+
+    [data-bs-theme="dark"] .text-primary {
+      color: #2f81f7 !important;
+    }
+
+    [data-bs-theme="dark"] .text-history {
+      color: #e0633a !important;
+    }
+
+    [data-bs-theme="dark"] .text-danger {
+      color: #f85149 !important;
+    }
+
+    [data-bs-theme="dark"] .text-matrix {
+      color: #986ee2 !important;
+    }
+
+    [data-bs-theme="dark"] .text-warning {
+      color: #d29922 !important;
+    }
+
+    [data-bs-theme="dark"] .text-info {
+      color: #1f9fb8 !important;
+    }
+
+    [data-bs-theme="dark"] .text-success {
+      color: #2ea043 !important;
+    }
+
+    [data-bs-theme="dark"] .counter-input {
+      color: #ffffff !important;
+      background-color: #161b22 !important;
+      border-color: rgba(240, 246, 252, 0.25) !important;
+    }
+
+    [data-bs-theme="dark"] .leaflet-tile-pane {
+      filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <nav class="navbar navbar-dark bg-dark sticky-top shadow-sm py-2">
+    <div class="container d-flex justify-content-between align-items-center" style="max-width: 650px;">
+      <a class="navbar-brand d-flex align-items-center m-0" href="#" onclick="event.preventDefault(); goHome();">
+        <div class="brand-badge text-white me-2 shadow-sm">
+          <i class="fa-solid fa-van-shuttle fs-5"></i>
+        </div>
+        <div>
+          <span class="fw-bold fs-4 d-block lh-1">FairFare</span>
+        </div>
+      </a>
+
+      <div class="d-flex align-items-center gap-1">
+        <!-- Dark Mode Toggle Button -->
+        <button class="btn btn-outline-light rounded-3 px-2 py-1 border-0 fs-5" type="button" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark mode">
+          <i class="fa-solid fa-moon" id="themeToggleIcon"></i>
+        </button>
+
+        <!-- Hamburger Menu Toggle Button -->
+        <button class="btn btn-outline-light rounded-3 px-3 py-1 border-0 fs-5" type="button" data-bs-toggle="offcanvas" data-bs-target="#navOffcanvas" aria-controls="navOffcanvas" aria-label="Toggle navigation">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Offcanvas Navigation Drawer -->
+  <div class="offcanvas offcanvas-end rounded-start-4 border-0" tabindex="-1" id="navOffcanvas" aria-labelledby="navOffcanvasLabel">
+    <div class="offcanvas-header border-bottom">
+      <div class="d-flex align-items-center">
+        <div class="brand-badge text-white me-2 shadow-sm">
+          <i class="fa-solid fa-van-shuttle fs-6"></i>
+        </div>
+        <h5 class="offcanvas-title fw-bold text-dark" id="navOffcanvasLabel">FairFare Menu</h5>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-3">
+
+      <p class="text-muted small fw-bold mb-2">COMMUTER TOOLS</p>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#matrixModal')">
+        <span><i class="fa-solid fa-table me-3 text-matrix"></i>LTFRB Fare Matrix</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+
+      <p class="text-muted small fw-bold mt-3 mb-2">HISTORY &amp; RECORDS</p>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#historyModal')">
+        <span><i class="fa-solid fa-clock-rotate-left me-3 text-history"></i>Trip History</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#reportHistoryModal')">
+        <span><i class="fa-solid fa-file-shield me-3 text-danger"></i>Report &amp; Dispute History</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+
+      <p class="text-muted small fw-bold mt-3 mb-2">GUIDES &amp; APP INFO</p>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#rightsModal')">
+        <span><i class="fa-solid fa-scale-balanced me-3 text-warning"></i>Commuter &amp; Discount Rights</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#aboutModal')">
+        <span><i class="fa-solid fa-circle-info me-3 text-info"></i>About FairFare</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#sourcesModal')">
+        <span><i class="fa-solid fa-book-open me-3 text-success"></i>Sources &amp; References</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+      <a href="#" class="menu-link-btn" onclick="event.preventDefault(); openModalFromOffcanvas('#termsModal')">
+        <span><i class="fa-solid fa-file-contract me-3 text-secondary"></i>Terms &amp; Conditions</span>
+        <i class="fa-solid fa-chevron-right text-muted small"></i>
+      </a>
+
+    </div>
+  </div>
+
+  <!-- Hero Welcome Banner -->
+  <section class="bg-primary text-white py-4 px-3 shadow-sm text-center hero-banner" id="heroBanner">
+    <div class="container" style="max-width: 650px;">
+      <h1 class="h4 fw-bold mb-1">Carmona &#8644; Bi&#241;an Traditional PUJ Fare Calculator</h1>
+      <p class="small hero-subtext text-white mb-0">
+        No overcharging. No guessing. Calculate your exact fare in seconds based on LTFRB PUJ General Fare Guide rates, ensuring student, elderly, and PWD discounts because every commuter deserves a fair fare.
+      </p>
+    </div>
+  </section>
+
+  <!-- Main Container -->
+  <main class="container my-3 px-3" style="max-width: 650px;">
+
+    <!-- Calculator Card -->
+    <div class="card shadow-sm mb-4" id="calculatorCard">
+      <div class="card-header bg-white py-3 fw-bold text-primary d-flex align-items-center justify-content-between">
+        <span><i class="fa-solid fa-calculator me-2"></i> FARE CALCULATOR</span>
+      </div>
+      <div class="card-body p-3">
+
+        <!-- Mode Toggle Switch -->
+        <label class="form-label small fw-bold text-muted mb-2">PICKUP METHOD</label>
+        <div class="btn-group w-100 mb-3 shadow-sm rounded-3 p-1 bg-light gap-1 gap-sm-2" role="group">
+          <input type="radio" class="btn-check" name="pickupMode" id="modeSelect" checked>
+          <label class="btn btn-outline-primary mode-toggle-btn fw-semibold border-0" for="modeSelect">
+            <i class="fa-solid fa-list-check flex-shrink-0"></i><span>Choose Landmark</span>
+          </label>
+
+          <input type="radio" class="btn-check" name="pickupMode" id="modeGPS">
+          <label class="btn btn-outline-primary mode-toggle-btn fw-semibold border-0" for="modeGPS">
+            <i class="fa-solid fa-location-crosshairs flex-shrink-0"></i><span>Current Location</span>
+          </label>
+        </div>
+
+        <!-- 1. PICKUP POINT SECTION -->
+        <div class="mb-3" id="pickupSection">
+          <label class="form-label small fw-semibold text-dark" id="pickupLabel">1. Pickup Point</label>
+
+          <div id="pickupAlert" class="alert alert-danger py-2 px-3 my-2 d-none align-items-center rounded-3 border-danger-subtle field-alert-msg" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-6"></i>
+            <span class="fw-semibold" id="pickupAlertText">Please choose a pickup point.</span>
+          </div>
+
+          <div id="selectOriginContainer">
+            <select class="form-select form-select-lg rounded-3" id="originSelect" onchange="handleLocationSelectionChange('origin')">
+              <option value="" selected disabled>Choose boarding landmark...</option>
+              <option value="Bi&#241;an Bayan" data-km="0">Bi&#241;an Bayan</option>
+              <option value="Olivarez" data-km="1.4">Olivarez</option>
+              <option value="Napocor" data-km="2.3">Napocor</option>
+              <option value="Filinvest" data-km="3.1">Filinvest</option>
+              <option value="Soro Soro" data-km="4.0">Soro Soro</option>
+              <option value="Onsemi" data-km="5.2">Onsemi</option>
+              <option value="Golden Mile" data-km="6.1">Golden Mile</option>
+              <option value="Carmona Exit" data-km="7.0">Carmona Exit</option>
+              <option value="Carmona Public Market" data-km="8.3">Carmona Public Market</option>
+              <option value="Carmona Petron" data-km="8.8">Carmona Petron</option>
+              <option value="Carmona City Hall" data-km="9.4">Carmona City Hall</option>
+              <option value="Barangay Mabuhay" data-km="10.5">Barangay Mabuhay</option>
+              <option value="Barangay Milagrosa" data-km="11.6">Barangay Milagrosa</option>
+            </select>
+          </div>
+          <div id="gpsStatusContainer" class="alert alert-success d-none align-items-center py-2 px-3 mb-0 rounded-3 border-success-subtle mt-1">
+            <i class="fa-solid fa-satellite-dish fa-spin text-success me-2 fs-5"></i>
+            <div>
+              <span class="fw-bold d-block text-success small" id="gpsStatusHeadline">Live GPS Location Active</span>
+              <small class="text-muted" id="gpsLocationText">Detecting nearby landmark...</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. DROP-OFF POINT SECTION -->
+        <div class="mb-3" id="dropoffSection">
+          <label class="form-label small fw-semibold text-dark" id="dropoffLabel">2. Drop-off Point (Destination)</label>
+
+          <div id="dropoffAlert" class="alert alert-danger py-2 px-3 my-2 d-none align-items-center rounded-3 border-danger-subtle field-alert-msg" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-6"></i>
+            <span class="fw-semibold" id="dropoffAlertText">Please choose a drop-off destination.</span>
+          </div>
+
+          <select class="form-select form-select-lg rounded-3" id="destinationSelect" onchange="handleLocationSelectionChange('destination')">
+            <option value="" selected disabled>Choose drop-off landmark...</option>
+            <option value="Bi&#241;an Bayan" data-km="0">Bi&#241;an Bayan</option>
+            <option value="Olivarez" data-km="1.4">Olivarez</option>
+            <option value="Napocor" data-km="2.3">Napocor</option>
+            <option value="Filinvest" data-km="3.1">Filinvest</option>
+            <option value="Soro Soro" data-km="4.0">Soro Soro</option>
+            <option value="Onsemi" data-km="5.2">Onsemi</option>
+            <option value="Golden Mile" data-km="6.1">Golden Mile</option>
+            <option value="Carmona Exit" data-km="7.0">Carmona Exit</option>
+            <option value="Carmona Public Market" data-km="8.3">Carmona Public Market</option>
+            <option value="Carmona Petron" data-km="8.8">Carmona Petron</option>
+            <option value="Carmona City Hall" data-km="9.4">Carmona City Hall</option>
+            <option value="Barangay Mabuhay" data-km="10.5">Barangay Mabuhay</option>
+            <option value="Barangay Milagrosa" data-km="11.6">Barangay Milagrosa</option>
+          </select>
+        </div>
+
+        <!-- 3. PASSENGER COUNT SECTION -->
+        <div class="mb-3" id="passengerSection">
+          <label class="form-label small fw-bold text-muted mb-1" id="passengerSectionLabel">3. PASSENGER COUNT</label>
+
+          <div id="passengerAlert" class="alert alert-danger py-2 px-3 my-2 d-none align-items-center rounded-3 border-danger-subtle field-alert-msg" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-6"></i>
+            <span class="fw-semibold">Please select at least one passenger type.</span>
+          </div>
+
+          <div class="border rounded-3 p-2 bg-light" id="passengerContainer">
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+              <div>
+                <span class="fw-semibold d-inline-flex align-items-center gap-2 text-dark">
+                  <span class="passenger-icon icon-regular" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                      <circle cx="12" cy="7.7" r="4.5"/>
+                      <path d="M12 13.7c-4.7 0-8.2 3.3-8.2 7.2 0 .6.4 1.1 1.1 1.1h14.2c.7 0 1.1-.5 1.1-1.1 0-3.9-3.5-7.2-8.2-7.2Z"/>
+                    </svg>
+                  </span>
+                  <span>Regular</span>
+                </span>
+              </div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn btn-outline-secondary btn-counter" onclick="adjustCount('regular', -1)" aria-label="Decrease regular passengers">-</button>
+                <input type="number" inputmode="numeric" min="0" max="99" class="form-control counter-input" id="count-regular" value="0" aria-label="Regular passenger count" oninput="setCount('regular', this.value)" onblur="normalizeCountInput('regular')">
+                <button type="button" class="btn btn-outline-primary btn-counter" onclick="adjustCount('regular', 1)" aria-label="Increase regular passengers">+</button>
+              </div>
+            </div>
+
+            <!-- Student -->
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+              <div class="d-flex align-items-start gap-2">
+                <span class="passenger-icon icon-student mt-1" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                    <path d="M20.3 5.5 12.9 2.2a2.2 2.2 0 0 0-1.8 0L3.7 5.5c-.7.3-.7 1.3 0 1.6l4.3 1.9v1.8a4 4 0 0 0 8 0V9l2.5-1.1v3.7a.85.85 0 0 0 1.7 0V7.1c.5-.3.6-1.3-.1-1.6ZM14.9 15.8a1.2 1.2 0 0 0-1.4.2 2.2 2.2 0 0 1-3 0 1.2 1.2 0 0 0-1.4-.2c-2.9 1.2-5 3.6-5 6.1 0 .6.5 1.1 1.1 1.1h13.6c.6 0 1.1-.5 1.1-1.1 0-2.5-2.1-4.9-5-6.1Z"/>
+                  </svg>
+                </span>
+                <div class="d-flex flex-column align-items-start">
+                  <span class="fw-semibold text-dark lh-sm">Student</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle mt-1">20% Off</span>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn btn-outline-secondary btn-counter" onclick="adjustCount('student', -1)" aria-label="Decrease student passengers">-</button>
+                <input type="number" inputmode="numeric" min="0" max="99" class="form-control counter-input" id="count-student" value="0" aria-label="Student passenger count" oninput="setCount('student', this.value)" onblur="normalizeCountInput('student')">
+                <button type="button" class="btn btn-outline-primary btn-counter" onclick="adjustCount('student', 1)" aria-label="Increase student passengers">+</button>
+              </div>
+            </div>
+
+            <!-- Senior -->
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+              <div class="d-flex align-items-start gap-2">
+                <span class="passenger-icon passenger-icon-lg icon-senior mt-1" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+                    <circle cx="14.8" cy="4.4" r="2.4"/>
+                    <path d="M16.9 12.6a1.4 1.4 0 0 0-1.9 1.3v7.3a.85.85 0 0 0 1.7 0v-7.2c0-.3.2-.5.5-.5s.5.2.5.5v.6a.85.85 0 0 0 1.7 0v-.6c0-1.1-.8-2-1.9-2.2a1.3 1.3 0 0 0-.3-.9c-1.4-1.1-2.6-2.5-3.6-4.4-.6-1.1-1.7-1.8-2.9-1.8-2.6 0-5.3 3.7-5.3 8.5 0 2 .9 3.1 2.2 3.3l.3 4.3a1.2 1.2 0 0 0 2.4 0l.3-4.2h.3c.4 0 .7-.3.7-.7-.2-1.9 0-3.7.4-5.2 1 .8 2.2 1.4 3.5 1.8.4.1.7 0 1-.2Z"/>
+                  </svg>
+                </span>
+                <div class="d-flex flex-column align-items-start">
+                  <span class="fw-semibold text-dark lh-sm">Senior</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle mt-1">20% Off</span>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn btn-outline-secondary btn-counter" onclick="adjustCount('senior', -1)" aria-label="Decrease senior passengers">-</button>
+                <input type="number" inputmode="numeric" min="0" max="99" class="form-control counter-input" id="count-senior" value="0" aria-label="Senior passenger count" oninput="setCount('senior', this.value)" onblur="normalizeCountInput('senior')">
+                <button type="button" class="btn btn-outline-primary btn-counter" onclick="adjustCount('senior', 1)" aria-label="Increase senior passengers">+</button>
+              </div>
+            </div>
+
+            <!-- PWD -->
+            <div class="d-flex justify-content-between align-items-center py-2">
+              <div class="d-flex align-items-start gap-2">
+                <span class="passenger-icon passenger-icon-lg icon-pwd mt-1" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+                    <circle cx="9.6" cy="4.7" r="2.4"/>
+                    <path d="M21.4 17.6 19 13.7a1.7 1.7 0 0 0-1.5-.8h-5.3v-1.7h2.7a.9.9 0 0 0 .9-.9V9.1a.9.9 0 0 0-.9-.9h-2.7V8a1.9 1.9 0 0 0-3.8 0v6.3a1.9 1.9 0 0 0 1.9 1.9h6.3l1.9 3.2c.3.5 1 .7 1.5.4l1.1-.7c.5-.3.6-1 .3-1.5Z"/>
+                    <path d="M13.5 17.6a4.5 4.5 0 1 1-6.2-6V9.2a6.8 6.8 0 1 0 8.5 8.4h-2.3Z"/>
+                  </svg>
+                </span>
+                <div class="d-flex flex-column align-items-start">
+                  <span class="fw-semibold text-dark lh-sm">PWD</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle mt-1">20% Off</span>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-1.5">
+                <button type="button" class="btn btn-outline-secondary btn-counter" onclick="adjustCount('pwd', -1)" aria-label="Decrease PWD passengers">-</button>
+                <input type="number" inputmode="numeric" min="0" max="99" class="form-control counter-input" id="count-pwd" value="0" aria-label="PWD passenger count" oninput="setCount('pwd', this.value)" onblur="normalizeCountInput('pwd')">
+                <button type="button" class="btn btn-outline-primary btn-counter" onclick="adjustCount('pwd', 1)" aria-label="Increase PWD passengers">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg w-100 fw-bold shadow-sm rounded-3 py-3" id="computeBtn" onclick="calculateFare()">
+          <i class="fa-solid fa-calculator me-2"></i> COMPUTE FARE
+        </button>
+
+      </div>
+    </div>
+
+    <!-- Fare Result Card -->
+    <div class="card shadow-sm receipt-card mb-4 d-none" id="resultCard">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-bold text-primary text-nowrap"><i class="fa-solid fa-receipt me-2"></i> FARE BREAKDOWN</span>
+      </div>
+      <div class="card-body p-3">
+        <div class="mb-1 d-flex align-items-start">
+          <span class="text-muted small flex-shrink-0">Route:&nbsp;</span>
+          <strong class="text-dark fs-6 text-break" id="resRoute">Carmona Market &#10140; Olivarez Plaza</strong>
+        </div>
+        <div class="mb-3 d-flex align-items-center">
+          <span class="text-muted small flex-shrink-0">Distance:&nbsp;</span>
+          <!-- Match the surrounding muted gray text color and normal weight -->
+          <span class="text-muted fw-normal small" id="resDistance">5.0 km (counted as 5 km)</span>
+        </div>
+
+        <div class="p-3 bg-light rounded-3 mb-3">
+          <div id="rateHeaderInfo" class="small text-muted pb-2 mb-2 border-bottom d-none">
+            <div>Regular: <span class="text-muted fw-normal" id="headerRegRate">&#8369;14.00 / 1-4 km</span></div>
+            <div>Discounted (20% Off): <span class="text-muted fw-normal" id="headerDiscRate">&#8369;11.25 / 1-4 km</span></div>
+          </div>
+
+          <div id="passengerBreakdownList" class="small mb-1"></div>
+          <hr class="my-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-dark fs-6">TOTAL FARE TO PAY:</span>
+            <span class="fw-bold text-success fs-3" id="resTotal">&#8369;0.00</span>
+          </div>
+        </div>
+
+        <div class="d-flex flex-column gap-2 mb-3">
+          <div id="discountIdReminder" class="reminder-box text-muted small d-none">
+            <i class="fa-solid fa-id-card text-primary me-2"></i>Please <strong>present a valid discount ID if asked</strong> (School ID, Senior Citizen/OSCA ID, or PWD ID) to receive the 20% discount.
+          </div>
+          <div id="centavoReminder" class="reminder-box text-muted small d-none">
+            <i class="fa-solid fa-coins text-warning me-2"></i>Under LTFRB &amp; BSP guidelines, <strong>exact centavos are valid legal tender, and drivers are required to accept them</strong>.
+          </div>
+        </div>
+
+        <div class="d-grid gap-2">
+          <button class="btn btn-success rounded-3 fw-bold py-2 shadow-sm" id="startRideBtn" onclick="beginTrip()">
+            <i class="fa-solid fa-play me-2"></i> START TRIP
+          </button>
+
+          <div class="row g-2">
+            <div class="col-12 col-sm-7">
+              <button type="button" class="btn btn-outline-danger rounded-3 fw-semibold py-2 w-100" data-bs-toggle="modal" data-bs-target="#disputeModal">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i> Report Overcharging
+              </button>
+            </div>
+            <div class="col-12 col-sm-5">
+              <button type="button" class="btn btn-outline-secondary rounded-3 fw-semibold py-2 w-100" onclick="showCalculator()">
+                <i class="fa-solid fa-rotate-left me-1"></i> Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Map & GPS Trip Tracker Card -->
+    <div class="card shadow-sm mb-4 d-none" id="mapCard">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-bold text-primary text-nowrap"><i class="fa-solid fa-map-location-dot me-2"></i> LIVE NAVIGATION</span>
+        <span class="badge bg-warning text-dark flex-shrink-0" id="trackingStatusBadge"><i class="fa-solid fa-circle me-1 fs-7"></i> Ready to Start</span>
+      </div>
+      <div class="card-body p-3">
+        <div id="map" class="mb-3 shadow-sm border"></div>
+        <small class="text-muted d-block text-center">
+          <i class="fa-solid fa-circle-info me-1"></i> Uses OpenStreetMap &amp; device GPS to monitor distance to destination.
+          <a href="#" onclick="event.preventDefault(); if(isTripActive) handleArrivalTrigger();" class="text-muted text-decoration-underline ms-1">Simulate Arrival</a>
+        </small>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-dark text-white-50 text-center py-4 px-3 small">
+    <div class="container" style="max-width: 650px;">
+      <p class="mb-1 fw-semibold text-white">FairFare &#8226; PUJ Commuter Reference Tool</p>
+      <p class="mb-0 text-white-50">
+        LTFRB PUJ General Fare Guide (Effective: September 28, 2026) &#8226; Carmona &amp; Bi&#241;an Commuters
+      </p>
+    </div>
+  </footer>
+
+  <!-- Modal: Saved Trip History -->
+  <div class="modal fade" id="historyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-clock-rotate-left me-2 text-history"></i>Saved Trip History</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div id="clearHistoryBanner" class="alert alert-success py-2 px-3 mb-3 small d-none align-items-center rounded-3" role="alert">
+            <span><i class="fa-solid fa-circle-check me-1"></i>Saved trip history cleared.</span>
+          </div>
+          <div id="historyListContainer"></div>
+        </div>
+        <div class="modal-footer border-top justify-content-between align-items-center flex-wrap gap-2">
+          <button type="button" id="clearHistoryTriggerBtn" class="btn btn-outline-danger btn-sm rounded-3 fw-bold px-3 py-2" onclick="promptClearHistory()">
+            <i class="fa-solid fa-trash-can me-1"></i> Clear History
+          </button>
+          <div id="clearHistoryConfirmBox" class="d-none align-items-center justify-content-between w-100 gap-2 flex-wrap">
+            <span class="small fw-semibold text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Delete all saved trips?</span>
+            <div class="d-flex gap-2 ms-auto">
+              <button type="button" class="btn btn-secondary btn-sm rounded-3 fw-semibold px-3 py-2" onclick="cancelClearHistory()">Cancel</button>
+              <button type="button" class="btn btn-danger btn-sm rounded-3 fw-bold px-3 py-2" onclick="confirmClearHistory()">Yes, Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Report & Dispute History -->
+  <div class="modal fade" id="reportHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-file-shield me-2 text-danger"></i>Report &amp; Dispute History</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div id="clearReportsBanner" class="alert alert-success py-2 px-3 mb-3 small d-none align-items-center rounded-3" role="alert">
+            <span><i class="fa-solid fa-circle-check me-1"></i>Saved dispute reports cleared.</span>
+          </div>
+          <div id="reportHistoryListContainer"></div>
+        </div>
+        <div class="modal-footer border-top justify-content-start">
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-3 fw-bold px-3 py-2" onclick="clearReportHistory()">
+            <i class="fa-solid fa-trash-can me-1"></i> Clear Reports
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Commuter & Discount Rights -->
+  <div class="modal fade" id="rightsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-scale-balanced me-2 text-warning"></i>Commuter Discount Rights</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <p class="small text-muted mb-3">Under Philippine laws, qualified passengers are entitled to a mandatory <strong>20% fare discount</strong> on all Public Utility Vehicles (PUVs):</p>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-rights">
+            <h6 class="fw-bold text-dark mb-1">
+              <i class="fa-solid fa-graduation-cap text-primary me-2"></i>Students
+              (<a href="https://www.officialgazette.gov.ph/2019/04/17/republic-act-no-11314/" target="_blank" rel="noopener noreferrer" class="law-link">R.A. 11314 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>)
+            </h6>
+            <p class="small text-muted mb-0">Applies 365 days a year including weekends, holidays, and school breaks. Valid school ID required.</p>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-rights">
+            <h6 class="fw-bold text-dark mb-1">
+              <i class="fa-solid fa-person-cane text-success me-2"></i>Senior Citizens
+              (<a href="https://www.officialgazette.gov.ph/2010/02/15/republic-act-no-9994/" target="_blank" rel="noopener noreferrer" class="law-link">R.A. 9994 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>)
+            </h6>
+            <p class="small text-muted mb-0">Mandatory 20% discount upon presenting OSCA ID or valid Philippine government ID showing age 60+.</p>
+          </div>
+          <div class="card mb-0 border-0 bg-light p-3 section-accent-rights">
+            <h6 class="fw-bold text-dark mb-1">
+              <i class="fa-solid fa-wheelchair text-info me-2"></i>Persons with Disability
+              (<a href="http://officialgazette.gov.ph/2016/03/23/republic-act-no-10754/" target="_blank" rel="noopener noreferrer" class="law-link">R.A. 10754 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>)
+            </h6>
+            <p class="small text-muted mb-0">Mandatory 20% discount upon presenting a valid PWD ID card issued by NCDA or local CWD office.</p>
+          </div>
+          <div class="card mt-2 mb-0 border-0 bg-light p-3 section-accent-rights">
+            <h6 class="fw-bold text-dark mb-1">
+              <i class="fa-solid fa-coins text-warning me-2"></i>Paying in Centavos
+              (<a href="https://www.bsp.gov.ph/Regulations/Issuances/2022/1162.pdf" target="_blank" rel="noopener noreferrer" class="law-link">BSP Circular No. 1162, s. 2022 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>)
+            </h6>
+            <p class="small text-muted mb-0">Centavo coins (1, 5, 10, and 25 centavos) are legal tender, so you may use them to pay the exact fare, such as &#8369;11.25 or &#8369;12.75. Drivers should accept them for payments of up to &#8369;200 per transaction.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: About App -->
+  <div class="modal fade" id="aboutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-circle-info me-2 text-info"></i>About FairFare</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="card mb-3 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-van-shuttle text-primary me-2"></i>Public Commuter Utility</h6>
+            <p class="small text-muted mb-0">
+              FairFare is a dedicated mobile-first public utility jeepney (PUJ) fare calculator built specifically for commuters traveling along the Carmona &#8644; Bi&#241;an route. It eliminates fare guessing, confusion, and overcharging by computing exact fares strictly compliant with LTFRB PUJ General Fare Guide rates (Effective: September 28, 2026 &#8212; New Fare Rate: &#8369;14.00 for 1&#8211;4 km + &#8369;2.00 per succeeding km regular; &#8369;11.25 for 1&#8211;4 km + &#8369;1.60 per succeeding km for Student / Elderly / PWD), ensuring accurate 20% discount applications for students, senior citizens, and PWDs.
+            </p>
+          </div>
+
+          <p class="small fw-bold text-muted mb-2"><i class="fa-solid fa-star text-warning me-1"></i> KEY FEATURES</p>
+
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-location-crosshairs text-primary me-2"></i>Current Location Pickup</h6>
+            <p class="small text-muted mb-0">It can locate where you are for the pickup, providing maximum convenience.</p>
+          </div>
+
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-receipt text-success me-2"></i>Detailed Trip Receipt</h6>
+            <p class="small text-muted mb-0">It shows a complete receipt breakdown with full information&#8212;the calculated price, passenger counts, and distance.</p>
+          </div>
+
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-stopwatch text-info me-2"></i>Trip Duration Tracker</h6>
+            <p class="small text-muted mb-0">It calculates the duration of your trip, shown after you arrive and accessible anytime in your history menu.</p>
+          </div>
+
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Trip History Log</h6>
+            <p class="small text-muted mb-0">It saves your trip history, which is useful for tracking daily commuting expenses, reviewing past travel routes, verifying past fares paid, and keeping proof of trips for expense liquidations or dispute logs.</p>
+          </div>
+
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-scale-balanced text-warning me-2"></i>Commuter Discount Rights</h6>
+            <p class="small text-muted mb-0">It clearly states official commuter discount rights for students, senior citizens, and PWDs according to LTFRB regulations.</p>
+          </div>
+
+          <div class="card mb-0 border-0 bg-light p-3 section-accent-about">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>Overcharge &amp; Violation Reporting</h6>
+            <p class="small text-muted mb-0">It helps you report drivers who refuse to accept valid discounted payments or demand fares higher than the official rate.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sources & References -->
+  <div class="modal fade" id="sourcesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-book-open me-2 text-success"></i>Sources &amp; References</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-sources">
+            <h6 class="fw-bold text-dark mb-1">LTFRB PUJ General Fare Guide (Effective: September 28, 2026)</h6>
+            <p class="small text-muted mb-1">Official PUJ matrix rates (New Fare Rate) for regular and discounted passengers.</p>
+            <div class="d-flex flex-wrap gap-3">
+              <a href="https://drive.google.com/file/d/15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF/view" target="_blank" rel="noopener noreferrer" class="law-link small">PUJ Fare Matrix File <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+            </div>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-sources">
+            <h6 class="fw-bold text-dark mb-1">Statutory Discount Laws (Official Gazette)</h6>
+            <p class="small text-muted mb-1">Mandatory 20% fare discounts for qualified Students, Senior Citizens, and Persons with Disability.</p>
+            <div class="d-flex flex-wrap gap-3">
+              <a href="https://www.officialgazette.gov.ph/2019/04/17/republic-act-no-11314/" target="_blank" rel="noopener noreferrer" class="law-link small">R.A. 11314 (Students) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+              <a href="https://www.officialgazette.gov.ph/2010/02/15/republic-act-no-9994/" target="_blank" rel="noopener noreferrer" class="law-link small">R.A. 9994 (Senior Citizens) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+              <a href="https://www.officialgazette.gov.ph/2016/03/23/republic-act-no-10754/" target="_blank" rel="noopener noreferrer" class="law-link small">R.A. 10754 (PWD) <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+            </div>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-sources">
+            <h6 class="fw-bold text-dark mb-1">Bangko Sentral ng Pilipinas (BSP Circular No. 1162, s. 2022)</h6>
+            <p class="small text-muted mb-1">Legal tender rules for Philippine coin denominations including centavo coins.</p>
+            <a href="https://www.bsp.gov.ph/Regulations/Issuances/2022/1162.pdf" target="_blank" rel="noopener noreferrer" class="law-link small">View BSP Circular No. 1162 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+          </div>
+          <div class="card mb-0 border-0 bg-light p-3 section-accent-sources">
+            <h6 class="fw-bold text-dark mb-1">OpenStreetMap &amp; Leaflet</h6>
+            <p class="small text-muted mb-1">Map tiles and interactive map rendering along the Carmona &#8644; Bi&#241;an corridor.</p>
+            <div class="d-flex flex-wrap gap-3">
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="law-link small">OpenStreetMap Copyright &amp; Contributors <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+              <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer" class="law-link small">Leaflet Library <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.72em;"></i></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: LTFRB Official Fare Matrix -->
+  <div class="modal fade" id="matrixModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <div>
+            <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-table me-2 text-matrix"></i>LTFRB Official Matrix</h5>
+            <small class="text-muted">2026 PUJ Rates (&#8369;14.00 for 1&#8211;4 km + &#8369;2.00 per succeeding km)</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="table-responsive">
+            <table class="table table-hover table-striped align-middle small text-center mb-0 matrix-table-fixed">
+              <thead class="table-primary matrix-thead-accent">
+                <tr>
+                  <th class="text-center matrix-first-row-col" style="width: 30%;">Distance</th>
+                  <th class="text-center matrix-first-row-col" style="width: 35%;">Regular Fare</th>
+                  <th class="text-center matrix-first-row-col" style="width: 35%;">Discounted (20%)</th>
+                </tr>
+              </thead>
+              <tbody id="matrixTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: File Dispute Summary -->
+  <div class="modal fade" id="disputeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>File Dispute Summary</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <p class="small text-muted mb-3">Your complaint letter is automatically generated from your trip and fare details. Tap <strong>Copy &amp; Email LTFRB</strong> to copy it and open Gmail to <strong>pacd@ltfrb.gov.ph</strong>:</p>
+          <div class="mb-3">
+            <label for="disputePlate" class="form-label small fw-semibold">Jeepney Plate / Body Number (Optional):</label>
+            <input type="text" class="form-control rounded-3" id="disputePlate" placeholder="e.g. ABC 1234 or Body #042" oninput="updateDisputeText()">
+          </div>
+          <div class="mb-3">
+            <label for="disputeSummaryText" class="form-label small fw-semibold">Auto-Generated Complaint Letter:</label>
+            <textarea class="form-control rounded-3 font-monospace small" id="disputeSummaryText" rows="9" readonly></textarea>
+          </div>
+          <div id="copySuccessAlert" class="alert alert-success py-2 px-3 small d-none">
+            <div class="fw-semibold"><i class="fa-solid fa-check me-1"></i> Copied! Opening Gmail to <strong>pacd@ltfrb.gov.ph</strong>...</div>
+            <div class="mt-1 d-flex flex-wrap gap-3">
+              <a id="gmailAppLink" href="googlegmail://co?to=pacd@ltfrb.gov.ph" class="alert-link text-decoration-underline">
+                <i class="fa-solid fa-envelope me-1"></i>Open Gmail App
+              </a>
+              <a id="gmailComposeLink" href="https://mail.google.com/mail/?view=cm&fs=1&to=pacd@ltfrb.gov.ph" target="_blank" rel="noopener noreferrer" class="alert-link text-decoration-underline">
+                <i class="fa-brands fa-google me-1"></i>Open Gmail Web
+              </a>
+              <a id="directMailtoLink" href="mailto:pacd@ltfrb.gov.ph" class="alert-link text-decoration-underline">
+                <i class="fa-solid fa-paper-plane me-1"></i>Default Mail App
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top justify-content-end">
+          <button type="button" id="copyEmailLtfrbBtn" class="btn btn-danger btn-sm rounded-3 fw-bold px-3 py-2" onclick="copyAndSaveDisputeSummary()">
+            <i class="fa-solid fa-envelope me-1"></i> Copy &amp; Email LTFRB
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Trip Arrival Summary -->
+  <div class="modal fade" id="arrivalModal" tabindex="-1" aria-labelledby="arrivalModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-body p-4 text-center position-relative">
+          <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="Close"></button>
+
+          <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle bg-success text-white shadow-sm" style="width: 68px; height: 68px;">
+            <i class="fa-solid fa-check fs-2"></i>
+          </div>
+
+          <h4 class="fw-bold text-dark mb-1" id="arrivalModalTitle">You've Arrived!</h4>
+          <p class="text-muted small mb-4" id="arrivalModalSubtext">You have arrived at your destination.</p>
+
+          <div class="bg-light rounded-3 p-3 text-start mb-0">
+            <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+              <span class="text-muted small flex-shrink-0">Route:</span>
+              <strong class="text-dark text-end text-break" id="arrRoute">-</strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+              <span class="text-muted small">Trip Duration:</span>
+              <strong class="text-primary" id="arrDuration">0s</strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+              <span class="text-muted small">Total Fare:</span>
+              <strong class="text-success fs-5" id="arrFare">&#8369;0.00</strong>
+            </div>
+
+            <div class="alert alert-info py-2 px-3 mb-0 text-center small fw-semibold border-info-subtle rounded-3" role="status">
+              <i class="fa-solid fa-floppy-disk me-1"></i> Saved to your Trip History!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Terms & Conditions -->
+  <div class="modal fade" id="termsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-file-contract me-2 text-secondary"></i>Terms &amp; Conditions</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-terms">
+            <h6 class="fw-bold text-dark mb-1">1. Purpose &amp; Estimated Fares</h6>
+            <p class="small text-muted mb-0">
+              FairFare is an informational commuter reference utility designed to estimate Public Utility Jeepney (PUJ) fares along the Carmona &#8644; Bi&#241;an corridor using LTFRB PUJ General Fare Guide rates (Effective: September 28, 2026 &#8212; New Fare Rate). Computed totals are estimates for commuter guidance and do not constitute official government billing or payment processing.
+            </p>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-terms">
+            <h6 class="fw-bold text-dark mb-1">2. GPS, Maps &amp; Route Variations</h6>
+            <p class="small text-muted mb-0">
+              GPS pickup detection, live map display, and arrival tracking depend on device hardware, browser location permissions, signal quality, and OpenStreetMap tile availability. Actual loading/unloading spots or traffic conditions along the route may vary from map markers or trip duration.
+            </p>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-terms">
+            <h6 class="fw-bold text-dark mb-1">3. Statutory Discounts &amp; Centavo Tender</h6>
+            <p class="small text-muted mb-0">
+              Selecting a discounted passenger category in FairFare calculates the applicable 20% discount for qualified Students (R.A. 11314), Senior Citizens (R.A. 9994), and Persons with Disability (R.A. 10754), but does not replace presenting valid identification when requested. Centavo coin usage follows applicable BSP legal tender rules.
+            </p>
+          </div>
+          <div class="card mb-2 border-0 bg-light p-3 section-accent-terms">
+            <h6 class="fw-bold text-dark mb-1">4. Local Storage &amp; Privacy</h6>
+            <p class="small text-muted mb-0">
+              Saved trips, dispute logs, and theme preferences are stored locally in your browser via <code>localStorage</code> and are not automatically uploaded to external servers. Clearing browser storage or switching browsers/devices may remove saved records.
+            </p>
+          </div>
+          <div class="card mb-0 border-0 bg-light p-3 section-accent-terms">
+            <h6 class="fw-bold text-dark mb-1">5. Dependable Commuter Guide &amp; Updates</h6>
+            <p class="small text-muted mb-0">
+              FairFare is designed so commuters can quickly check fares in one place, and we keep its rates and guidance updated whenever fare rules change. While we strive for accuracy, please still follow official ID rules when requesting discounts and keep in mind that device GPS or network conditions can occasionally affect location tracking.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Leaflet JS for OpenStreetMap -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Application Logic (with built-in fare engine fallback when fairfare_logic.js Wasm is external) -->
+  <script>
+    const counts = { regular: 0, student: 0, senior: 0, pwd: 0 };
+
+    const newFareRegularByKm = {
+      1: 14.00, 2: 14.00, 3: 14.00, 4: 14.00, 5: 16.00,
+      6: 18.00, 7: 20.00, 8: 22.00, 9: 24.00, 10: 26.00,
+      11: 28.00, 12: 30.00, 13: 32.00, 14: 34.00, 15: 36.00,
+      16: 38.00, 17: 40.00, 18: 42.00, 19: 44.00, 20: 46.00,
+      21: 48.00, 22: 50.00, 23: 52.00, 24: 54.00, 25: 56.00,
+      26: 58.00, 27: 60.00, 28: 62.00, 29: 64.00, 30: 66.00,
+      31: 68.00, 32: 70.00, 33: 72.00, 34: 74.00, 35: 76.00,
+      36: 78.00, 37: 80.00, 38: 82.00, 39: 84.00, 40: 86.00,
+      41: 88.00, 42: 90.00, 43: 92.00, 44: 94.00, 45: 96.00,
+      46: 98.00, 47: 100.00, 48: 102.00, 49: 104.00, 50: 106.00
+    };
+
+    const newFareDiscountByKm = {
+      1: 11.25, 2: 11.25, 3: 11.25, 4: 11.25, 5: 12.75,
+      6: 14.50, 7: 16.00, 8: 17.50, 9: 19.25, 10: 20.75,
+      11: 22.50, 12: 24.00, 13: 25.50, 14: 27.25, 15: 28.75,
+      16: 30.50, 17: 32.00, 18: 33.50, 19: 35.25, 20: 36.75,
+      21: 38.50, 22: 40.00, 23: 41.50, 24: 43.25, 25: 44.75,
+      26: 46.50, 27: 48.00, 28: 49.50, 29: 51.25, 30: 52.75,
+      31: 54.50, 32: 56.00, 33: 57.50, 34: 59.25, 35: 60.75,
+      36: 62.50, 37: 64.00, 38: 65.50, 39: 67.25, 40: 68.75,
+      41: 70.50, 42: 72.00, 43: 73.50, 44: 75.25, 45: 76.75,
+      46: 78.50, 47: 80.00, 48: 81.50, 49: 83.25, 50: 84.75
+    };
+
+    // Fare engine (uses C++ WebAssembly module if available, or mirrors its exact logic for standalone preview)
+    let cppFare = {
+      computeFare: function (km, type) {
+        const tier = Math.min(50, Math.max(1, km));
+        return type === 1 ? newFareRegularByKm[tier] : newFareDiscountByKm[tier];
+      },
+      getFareTableHTML: function () {
+        let html = '';
+        for (let km = 1; km <= 50; km++) {
+          const reg = newFareRegularByKm[km];
+          const disc = newFareDiscountByKm[km];
+          html += `
+            <tr class="matrix-row" data-km="${km}">
+              <td><strong>${km} km</strong></td>
+              <td>&#8369;${reg.toFixed(2)}</td>
+              <td class="text-success fw-semibold">&#8369;${disc.toFixed(2)}</td>
+            </tr>`;
+        }
+        return html;
+      }
+    };
+
+    if (typeof createFairFareModule === 'function') {
+      createFairFareModule().then(function (m) {
+        cppFare = {
+          computeFare: function (km, type) { return m._computeFare(km, type); },
+          getFareTableHTML: function () { return m.UTF8ToString(m._getFareTableHTML()); }
+        };
+        generateMatrixTable();
+      });
+    }
+
+    let currentMode = 'select';
+    let lastCalculatedTrip = null;
+    let isTripActive = false;
+    let destinationOptionCatalog = [];
+
+    let map = null;
+    let originMarker = null;
+    let destMarker = null;
+    let userMarker = null;
+    let routeLine = null;
+    let watchPositionId = null;
+    let tripStartTime = null;
+    let clearHistoryBannerTimer = null;
+    let clearReportsBannerTimer = null;
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const landmarkCoords = {
+      "Bi\u00f1an Bayan": [14.3357, 121.0844],
+      "Olivarez": [14.3388, 121.0804],
+      "Napocor": [14.3350, 121.0738],
+      "Filinvest": [14.3324, 121.0672],
+      "Soro Soro": [14.3292, 121.0598],
+      "Onsemi": [14.3248, 121.0496],
+      "Golden Mile": [14.3212, 121.0418],
+      "Carmona Exit": [14.3186, 121.0332],
+      "Carmona Public Market": [14.3168, 121.0583],
+      "Carmona Petron": [14.3145, 121.0568],
+      "Carmona City Hall": [14.3121, 121.0552],
+      "Barangay Mabuhay": [14.3065, 121.0525],
+      "Barangay Milagrosa": [14.3008, 121.0498]
+    };
+
+    const landmarks = [
+      { name: "Bi\u00f1an Bayan", km: 0, coords: [14.3357, 121.0844] },
+      { name: "Olivarez", km: 1.4, coords: [14.3388, 121.0804] },
+      { name: "Napocor", km: 2.3, coords: [14.3350, 121.0738] },
+      { name: "Filinvest", km: 3.1, coords: [14.3324, 121.0672] },
+      { name: "Soro Soro", km: 4.0, coords: [14.3292, 121.0598] },
+      { name: "Onsemi", km: 5.2, coords: [14.3248, 121.0496] },
+      { name: "Golden Mile", km: 6.1, coords: [14.3212, 121.0418] },
+      { name: "Carmona Exit", km: 7.0, coords: [14.3186, 121.0332] },
+      { name: "Carmona Public Market", km: 8.3, coords: [14.3168, 121.0583] },
+      { name: "Carmona Petron", km: 8.8, coords: [14.3145, 121.0568] },
+      { name: "Carmona City Hall", km: 9.4, coords: [14.3121, 121.0552] },
+      { name: "Barangay Mabuhay", km: 10.5, coords: [14.3065, 121.0525] },
+      { name: "Barangay Milagrosa", km: 11.6, coords: [14.3008, 121.0498] }
+    ];
+
+    let detectedGpsOrigin = {
+      name: landmarks[0].name,
+      km: landmarks[0].km,
+      coords: landmarks[0].coords,
+      isFallback: true
+    };
+
+    function openModalFromOffcanvas(modalId) {
+      const offcanvasEl = document.getElementById('navOffcanvas');
+      const offcanvasInstance = bootstrap.Offcanvas.getInstance(offcanvasEl);
+      const targetModalEl = modalId ? document.querySelector(modalId) : null;
+      if (!targetModalEl) return;
+      const targetModalInstance = bootstrap.Modal.getOrCreateInstance(targetModalEl);
+
+      if (offcanvasInstance) {
+        offcanvasEl.addEventListener('hidden.bs.offcanvas', function onOffcanvasHidden() {
+          offcanvasEl.removeEventListener('hidden.bs.offcanvas', onOffcanvasHidden);
+          targetModalInstance.show();
+        });
+        offcanvasInstance.hide();
+      } else {
+        targetModalInstance.show();
+      }
+    }
+
+    function initFairFareApp() {
+      captureDestinationOptions();
+      generateMatrixTable();
+      syncDestinationOptions();
+      renderHistory();
+      renderReportHistory();
+      setupModeSwitching();
+      setupCounterTapFill();
+      updateDisputeText();
+    }
+
+    function setupCounterTapFill() {
+      const counterButtons = document.querySelectorAll('.btn-counter');
+      counterButtons.forEach((btn) => {
+        let clearTimer = null;
+
+        const activateFill = () => {
+          if (clearTimer) {
+            clearTimeout(clearTimer);
+            clearTimer = null;
+          }
+          btn.classList.add('is-tapped');
+        };
+
+        const releaseFill = () => {
+          if (clearTimer) {
+            clearTimeout(clearTimer);
+          }
+          clearTimer = setTimeout(() => {
+            btn.classList.remove('is-tapped');
+            try { btn.blur(); } catch (e) {}
+          }, 90);
+        };
+
+        btn.addEventListener('touchstart', activateFill, { passive: true });
+        btn.addEventListener('touchend', releaseFill, { passive: true });
+        btn.addEventListener('touchcancel', releaseFill, { passive: true });
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch') activateFill();
+        });
+        btn.addEventListener('pointerup', (e) => {
+          if (e.pointerType === 'touch') releaseFill();
+        });
+        btn.addEventListener('pointercancel', (e) => {
+          if (e.pointerType === 'touch') releaseFill();
+        });
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', function () {
+      initFairFareApp();
+
+      const historyModalEl = document.getElementById('historyModal');
+      if (historyModalEl) {
+        historyModalEl.addEventListener('show.bs.modal', function () {
+          if (clearHistoryBannerTimer) {
+            clearTimeout(clearHistoryBannerTimer);
+            clearHistoryBannerTimer = null;
+          }
+          const banner = document.getElementById('clearHistoryBanner');
+          if (banner) {
+            banner.classList.add('d-none');
+            banner.classList.remove('d-flex');
+          }
+          cancelClearHistory();
+          renderHistory();
+        });
+      }
+
+      const reportModalEl = document.getElementById('reportHistoryModal');
+      if (reportModalEl) {
+        reportModalEl.addEventListener('show.bs.modal', function () {
+          if (clearReportsBannerTimer) {
+            clearTimeout(clearReportsBannerTimer);
+            clearReportsBannerTimer = null;
+          }
+          const banner = document.getElementById('clearReportsBanner');
+          if (banner) {
+            banner.classList.add('d-none');
+            banner.classList.remove('d-flex');
+          }
+          renderReportHistory();
+        });
+      }
+
+      const disputeModalEl = document.getElementById('disputeModal');
+      if (disputeModalEl) {
+        disputeModalEl.addEventListener('show.bs.modal', function () {
+          const alertBox = document.getElementById('copySuccessAlert');
+          if (alertBox) alertBox.classList.add('d-none');
+          updateDisputeText();
+        });
+      }
+
+      const arrivalModalEl = document.getElementById('arrivalModal');
+      if (arrivalModalEl) {
+        arrivalModalEl.addEventListener('hidden.bs.modal', function () {
+          resetCalculatorForm();
+          goHome();
+        });
+      }
+    });
+
+    function updateThemeIcon() {
+      const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+      const icon = document.getElementById('themeToggleIcon');
+      if (icon) icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+      const next = isDark ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-bs-theme', next);
+      try { localStorage.setItem('fairfare_theme', next); } catch (e) {}
+      updateThemeIcon();
+    }
+
+    updateThemeIcon();
+
+    function captureDestinationOptions() {
+      const destSelect = document.getElementById('destinationSelect');
+      if (!destSelect || destinationOptionCatalog.length > 0) return;
+
+      destinationOptionCatalog = Array.from(destSelect.options)
+        .filter(opt => Boolean(opt.value))
+        .map(opt => ({
+          value: opt.value,
+          km: opt.getAttribute('data-km'),
+          text: opt.textContent
+        }));
+    }
+
+    function syncDestinationOptions() {
+      const originSelect = document.getElementById('originSelect');
+      const destSelect = document.getElementById('destinationSelect');
+      if (!originSelect || !destSelect) return;
+
+      captureDestinationOptions();
+
+      const activeOriginValue = currentMode === 'gps'
+        ? detectedGpsOrigin.name
+        : (originSelect.value || '');
+
+      const previousDestValue = destSelect.value;
+      const placeholderOption = destSelect.querySelector('option[value=""]');
+
+      destSelect.innerHTML = '';
+      if (placeholderOption) {
+        destSelect.appendChild(placeholderOption);
+      } else {
+        const fallbackPlaceholder = document.createElement('option');
+        fallbackPlaceholder.value = '';
+        fallbackPlaceholder.disabled = true;
+        fallbackPlaceholder.textContent = 'Choose drop-off landmark...';
+        destSelect.appendChild(fallbackPlaceholder);
+      }
+
+      destinationOptionCatalog.forEach(item => {
+        if (activeOriginValue && item.value === activeOriginValue) {
+          return;
+        }
+        const opt = document.createElement('option');
+        opt.value = item.value;
+        if (item.km !== null && item.km !== undefined) {
+          opt.setAttribute('data-km', item.km);
+        }
+        opt.textContent = item.text;
+        destSelect.appendChild(opt);
+      });
+
+      if (previousDestValue && previousDestValue !== activeOriginValue) {
+        destSelect.value = previousDestValue;
+      } else {
+        destSelect.selectedIndex = 0;
+      }
+    }
+
+    function handleLocationSelectionChange(source) {
+      clearFieldAlert('pickupAlert', document.getElementById('originSelect'));
+      clearFieldAlert('dropoffAlert', document.getElementById('destinationSelect'));
+      if (source === 'origin') {
+        syncDestinationOptions();
+      }
+    }
+
+    function setupModeSwitching() {
+      const modeSelectBtn = document.getElementById('modeSelect');
+      const modeGPSBtn = document.getElementById('modeGPS');
+      const originContainer = document.getElementById('selectOriginContainer');
+      const gpsContainer = document.getElementById('gpsStatusContainer');
+      if (!modeSelectBtn || !modeGPSBtn || !originContainer || !gpsContainer) return;
+
+      modeSelectBtn.addEventListener('change', function () {
+        if (this.checked) {
+          currentMode = 'select';
+          originContainer.classList.remove('d-none');
+          gpsContainer.classList.add('d-none');
+          gpsContainer.classList.remove('d-flex');
+          clearFieldAlert('pickupAlert', document.getElementById('originSelect'));
+          syncDestinationOptions();
+        }
+      });
+
+      modeGPSBtn.addEventListener('change', function () {
+        if (this.checked) {
+          currentMode = 'gps';
+          originContainer.classList.add('d-none');
+          gpsContainer.classList.remove('d-none');
+          gpsContainer.classList.add('d-flex');
+          clearFieldAlert('pickupAlert', document.getElementById('originSelect'));
+          detectNearestLandmarkFromGPS();
+        }
+      });
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const R = 6371000;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function findNearestLandmark(lat, lng) {
+      let closest = landmarks[0];
+      let minMeters = Infinity;
+      for (const lm of landmarks) {
+        const d = haversineMeters(lat, lng, lm.coords[0], lm.coords[1]);
+        if (d < minMeters) {
+          minMeters = d;
+          closest = lm;
+        }
+      }
+      return { landmark: closest, distanceMeters: Math.round(minMeters) };
+    }
+
+    function detectNearestLandmarkFromGPS() {
+      const gpsText = document.getElementById('gpsLocationText');
+      const gpsHeadline = document.getElementById('gpsStatusHeadline');
+      gpsHeadline.textContent = "Acquiring GPS Signal...";
+      gpsText.textContent = "Locating nearest Carmona \u2194 Bi\u00f1an landmark...";
+
+      if (!("geolocation" in navigator)) {
+        detectedGpsOrigin = {
+          name: landmarks[0].name,
+          km: landmarks[0].km,
+          coords: landmarks[0].coords,
+          isFallback: true
+        };
+        gpsHeadline.textContent = "Default Corridor Terminal Active";
+        gpsText.textContent = `Nearest stop: ${landmarks[0].name}`;
+        syncDestinationOptions();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (currentMode !== 'gps') return;
+          const { latitude, longitude } = pos.coords;
+          const { landmark, distanceMeters } = findNearestLandmark(latitude, longitude);
+          detectedGpsOrigin = {
+            name: landmark.name,
+            km: landmark.km,
+            coords: [latitude, longitude],
+            isFallback: false
+          };
+          gpsHeadline.textContent = "Live GPS Location Active";
+          const distLabel = distanceMeters < 1000
+            ? `${distanceMeters}m away`
+            : `${(distanceMeters / 1000).toFixed(1)} km away`;
+          gpsText.textContent = `Nearest landmark: ${landmark.name} (${distLabel})`;
+          syncDestinationOptions();
+        },
+        () => {
+          if (currentMode !== 'gps') return;
+          detectedGpsOrigin = {
+            name: landmarks[0].name,
+            km: landmarks[0].km,
+            coords: landmarks[0].coords,
+            isFallback: true
+          };
+          gpsHeadline.textContent = "GPS Unavailable \u2014 Using Terminal Default";
+          gpsText.textContent = `Boarding landmark: ${landmarks[0].name}`;
+          syncDestinationOptions();
+        },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 15000 }
+      );
+    }
+
+    function goHome() {
+      if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+      isTripActive = false;
+
+      const startBtn = document.getElementById('startRideBtn');
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.classList.remove('d-none');
+        startBtn.className = "btn btn-success rounded-3 fw-bold py-2 shadow-sm";
+        startBtn.innerHTML = '<i class="fa-solid fa-play me-2"></i> START TRIP';
+      }
+
+      document.getElementById('mapCard').classList.add('d-none');
+      document.getElementById('resultCard').classList.add('d-none');
+      document.getElementById('calculatorCard').classList.remove('d-none');
+      const heroBanner = document.getElementById('heroBanner');
+      if (heroBanner) heroBanner.classList.remove('d-none');
+      clearAllValidationErrors();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetCalculatorForm() {
+      currentMode = 'select';
+      const modeSelectBtn = document.getElementById('modeSelect');
+      const modeGPSBtn = document.getElementById('modeGPS');
+      const originContainer = document.getElementById('selectOriginContainer');
+      const gpsContainer = document.getElementById('gpsStatusContainer');
+
+      if (modeSelectBtn) modeSelectBtn.checked = true;
+      if (modeGPSBtn) modeGPSBtn.checked = false;
+      if (originContainer) originContainer.classList.remove('d-none');
+      if (gpsContainer) {
+        gpsContainer.classList.add('d-none');
+        gpsContainer.classList.remove('d-flex');
+      }
+
+      const originSelect = document.getElementById('originSelect');
+      const destSelect = document.getElementById('destinationSelect');
+      if (originSelect) originSelect.selectedIndex = 0;
+      if (destSelect) {
+        syncDestinationOptions();
+        destSelect.selectedIndex = 0;
+      }
+
+      ['regular', 'student', 'senior', 'pwd'].forEach(type => {
+        counts[type] = 0;
+        const inputEl = document.getElementById(`count-${type}`);
+        if (inputEl) inputEl.value = 0;
+      });
+
+      clearAllValidationErrors();
+    }
+
+    function returnHomeOnArrival() {
+      if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+      isTripActive = false;
+
+      const startBtn = document.getElementById('startRideBtn');
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.classList.remove('d-none');
+        startBtn.className = "btn btn-success rounded-3 fw-bold py-2 shadow-sm";
+        startBtn.innerHTML = '<i class="fa-solid fa-play me-2"></i> START TRIP';
+      }
+
+      const mapCard = document.getElementById('mapCard');
+      const resultCard = document.getElementById('resultCard');
+      const calculatorCard = document.getElementById('calculatorCard');
+      const heroBanner = document.getElementById('heroBanner');
+
+      if (mapCard) mapCard.classList.add('d-none');
+      if (resultCard) resultCard.classList.add('d-none');
+      if (calculatorCard) calculatorCard.classList.remove('d-none');
+      if (heroBanner) heroBanner.classList.remove('d-none');
+      resetCalculatorForm();
+    }
+
+    function adjustCount(type, delta) {
+      if (counts[type] + delta >= 0 && counts[type] + delta <= 99) {
+        counts[type] += delta;
+        document.getElementById(`count-${type}`).value = counts[type];
+
+        const total = counts.regular + counts.student + counts.senior + counts.pwd;
+        if (total > 0) {
+          clearFieldAlert('passengerAlert', document.getElementById('passengerContainer'));
+        }
+      }
+    }
+
+    function setCount(type, rawValue) {
+      const parsed = parseInt(rawValue, 10);
+      const cleanVal = isNaN(parsed) || parsed < 0 ? 0 : Math.min(99, parsed);
+      counts[type] = cleanVal;
+
+      const total = counts.regular + counts.student + counts.senior + counts.pwd;
+      if (total > 0) {
+        clearFieldAlert('passengerAlert', document.getElementById('passengerContainer'));
+      }
+    }
+
+    function normalizeCountInput(type) {
+      const inputEl = document.getElementById(`count-${type}`);
+      if (inputEl) {
+        inputEl.value = counts[type];
+      }
+    }
+
+    function clearAllValidationErrors() {
+      clearFieldAlert('pickupAlert', document.getElementById('originSelect'));
+      clearFieldAlert('dropoffAlert', document.getElementById('destinationSelect'));
+      clearFieldAlert('passengerAlert', document.getElementById('passengerContainer'));
+    }
+
+    function clearFieldAlert(alertId, targetElement) {
+      const alertEl = document.getElementById(alertId);
+      if (alertEl) {
+        alertEl.classList.add('d-none');
+        alertEl.classList.remove('d-flex');
+      }
+      if (targetElement) {
+        targetElement.classList.remove('field-error-highlight');
+      }
+    }
+
+    function triggerSectionValidationError(sectionId, alertId, elementToFocus, elementToHighlight, customMessage) {
+      clearAllValidationErrors();
+
+      const alertEl = document.getElementById(alertId);
+      if (alertEl) {
+        if (customMessage) {
+          const textSpan = alertEl.querySelector('span');
+          if (textSpan) textSpan.textContent = customMessage;
+        }
+        alertEl.classList.remove('d-none');
+        alertEl.classList.add('d-flex');
+      }
+
+      if (elementToHighlight) {
+        elementToHighlight.classList.add('field-error-highlight');
+      }
+
+      const sectionEl = document.getElementById(sectionId);
+      if (sectionEl) {
+        sectionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      if (elementToFocus && typeof elementToFocus.focus === 'function') {
+        setTimeout(() => elementToFocus.focus(), 300);
+      }
+    }
+
+    function calculateFare() {
+      clearAllValidationErrors();
+
+      let originName = "";
+      let originKm = 0;
+
+      if (currentMode === 'select') {
+        const originSelect = document.getElementById('originSelect');
+        if (!originSelect.value) {
+          triggerSectionValidationError('pickupSection', 'pickupAlert', originSelect, originSelect, 'Please choose a pickup point.');
+          return;
+        }
+        originName = originSelect.value;
+        originKm = parseFloat(originSelect.options[originSelect.selectedIndex].getAttribute('data-km'));
+      } else {
+        originName = detectedGpsOrigin.name;
+        originKm = detectedGpsOrigin.km;
+      }
+
+      const destSelect = document.getElementById('destinationSelect');
+      if (!destSelect.value) {
+        triggerSectionValidationError('dropoffSection', 'dropoffAlert', destSelect, destSelect, 'Please choose a drop-off destination.');
+        return;
+      }
+      const destName = destSelect.value;
+      const destKm = parseFloat(destSelect.options[destSelect.selectedIndex].getAttribute('data-km'));
+
+      if (destName === originName) {
+        triggerSectionValidationError(
+          'dropoffSection',
+          'dropoffAlert',
+          destSelect,
+          destSelect,
+          'Pickup and drop-off points cannot be the same location.'
+        );
+        return;
+      }
+
+      const totalPassengers = counts.regular + counts.student + counts.senior + counts.pwd;
+      if (totalPassengers === 0) {
+        const passengerContainer = document.getElementById('passengerContainer');
+        triggerSectionValidationError('passengerSection', 'passengerAlert', null, passengerContainer);
+        return;
+      }
+
+      const rawDistance = Math.max(1.0, Math.abs(destKm - originKm));
+      const kmTier = Math.min(50, Math.max(1, Math.ceil(rawDistance)));
+      const isExactWholeKm = Number.isInteger(rawDistance) && rawDistance === kmTier;
+      const formattedDistanceText = isExactWholeKm
+        ? `${rawDistance} km`
+        : `${rawDistance.toFixed(1)} km (counted as ${kmTier} km)`;
+
+      const regularPerPerson = cppFare.computeFare(kmTier, 1);
+      const discountedPerPerson = cppFare.computeFare(kmTier, 2);
+
+      const regularCost = counts.regular * cppFare.computeFare(kmTier, 1);
+      const studentCost = counts.student * cppFare.computeFare(kmTier, 2);
+      const seniorCost = counts.senior * cppFare.computeFare(kmTier, 3);
+      const pwdCost = counts.pwd * cppFare.computeFare(kmTier, 4);
+
+      const totalPaid = regularCost + studentCost + seniorCost + pwdCost;
+      const totalDiscCount = counts.student + counts.senior + counts.pwd;
+
+      const displayOrigin = currentMode === 'gps' ? `${originName} (GPS)` : originName;
+      document.getElementById('resRoute').textContent = `${displayOrigin} \u279c ${destName}`;
+      const resDistanceEl = document.getElementById('resDistance');
+      if (resDistanceEl) {
+        resDistanceEl.textContent = formattedDistanceText;
+      }
+
+      const rateTierLabel = kmTier <= 4 ? '1-4 km' : `${kmTier} km`;
+      const rateHeader = document.getElementById('rateHeaderInfo');
+      rateHeader.classList.remove('d-none');
+      document.getElementById('headerRegRate').textContent = `\u20b1${regularPerPerson.toFixed(2)} / ${rateTierLabel}`;
+      if (totalDiscCount > 0) {
+        document.getElementById('headerDiscRate').parentElement.classList.remove('d-none');
+        document.getElementById('headerDiscRate').textContent = `\u20b1${discountedPerPerson.toFixed(2)} / ${rateTierLabel}`;
+      } else {
+        document.getElementById('headerDiscRate').parentElement.classList.add('d-none');
+      }
+
+      const discountIdReminder = document.getElementById('discountIdReminder');
+      if (discountIdReminder) {
+        if (totalDiscCount > 0) {
+          discountIdReminder.classList.remove('d-none');
+        } else {
+          discountIdReminder.classList.add('d-none');
+        }
+      }
+
+      const centavoReminder = document.getElementById('centavoReminder');
+      if (centavoReminder) {
+        const hasCentavos = Math.round(totalPaid * 100) % 100 !== 0;
+        centavoReminder.classList.toggle('d-none', !hasCentavos);
+      }
+
+      let breakdownHTML = '';
+      if (counts.regular > 0) {
+        breakdownHTML += `<div class="d-flex justify-content-between py-0.5 fw-normal breakdown-line"><span>${counts.regular}x Regular</span><span>\u20b1${regularCost.toFixed(2)}</span></div>`;
+      }
+      if (counts.student > 0) {
+        breakdownHTML += `<div class="d-flex justify-content-between py-0.5 fw-normal breakdown-line"><span>${counts.student}x Student</span><span>\u20b1${studentCost.toFixed(2)}</span></div>`;
+      }
+      if (counts.senior > 0) {
+        breakdownHTML += `<div class="d-flex justify-content-between py-0.5 fw-normal breakdown-line"><span>${counts.senior}x Senior</span><span>\u20b1${seniorCost.toFixed(2)}</span></div>`;
+      }
+      if (counts.pwd > 0) {
+        breakdownHTML += `<div class="d-flex justify-content-between py-0.5 fw-normal breakdown-line"><span>${counts.pwd}x PWD</span><span>\u20b1${pwdCost.toFixed(2)}</span></div>`;
+      }
+
+      document.getElementById('passengerBreakdownList').innerHTML = breakdownHTML;
+      document.getElementById('resTotal').textContent = `\u20b1${totalPaid.toFixed(2)}`;
+
+      const originLatLng = landmarkCoords[originName] || [14.3168, 121.0583];
+      const destLatLng = landmarkCoords[destName] || [14.3385, 121.0810];
+
+      lastCalculatedTrip = {
+        id: Date.now(),
+        route: `${displayOrigin} \u279c ${destName}`,
+        originName: displayOrigin,
+        destName,
+        originLatLng,
+        destLatLng,
+        totalPaid: totalPaid.toFixed(2),
+        passengers: totalPassengers,
+        regPax: counts.regular,
+        studentPax: counts.student,
+        seniorPax: counts.senior,
+        pwdPax: counts.pwd,
+        regRate: regularPerPerson.toFixed(2),
+        discRate: discountedPerPerson.toFixed(2),
+        regTotal: regularCost.toFixed(2),
+        studentTotal: studentCost.toFixed(2),
+        seniorTotal: seniorCost.toFixed(2),
+        pwdTotal: pwdCost.toFixed(2),
+        departureTimestamp: null,
+        duration: null
+      };
+
+      isTripActive = false;
+      const startBtn = document.getElementById('startRideBtn');
+      startBtn.disabled = false;
+      startBtn.classList.remove('d-none');
+      startBtn.className = "btn btn-success rounded-3 fw-bold py-2 shadow-sm";
+      startBtn.innerHTML = '<i class="fa-solid fa-play me-2"></i> START TRIP';
+
+      document.getElementById('calculatorCard').classList.add('d-none');
+      const heroBanner = document.getElementById('heroBanner');
+      if (heroBanner) heroBanner.classList.add('d-none');
+      const resultCard = document.getElementById('resultCard');
+      resultCard.classList.remove('d-none');
+
+      if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+      document.getElementById('mapCard').classList.add('d-none');
+
+      resultCard.scrollIntoView({ behavior: 'smooth' });
+      updateDisputeText();
+    }
+
+    function beginTrip() {
+      if (!lastCalculatedTrip) return;
+
+      isTripActive = true;
+      tripStartTime = new Date();
+
+      const departureDate = tripStartTime.toLocaleDateString('en-US', {
+        month: 'short', day: 'numeric', year: 'numeric'
+      });
+      lastCalculatedTrip.tripDate = departureDate;
+      lastCalculatedTrip.departureTimestamp = tripStartTime.toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', hour12: true
+      });
+
+      const startBtn = document.getElementById('startRideBtn');
+      startBtn.classList.add('d-none');
+
+      const mapCard = document.getElementById('mapCard');
+      mapCard.classList.remove('d-none');
+
+      initMap(lastCalculatedTrip.originLatLng, lastCalculatedTrip.destLatLng, lastCalculatedTrip.originName, lastCalculatedTrip.destName);
+      startTripTracking();
+      mapCard.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function showCalculator() {
+      if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+      isTripActive = false;
+      const startBtn = document.getElementById('startRideBtn');
+      startBtn.disabled = false;
+      startBtn.classList.remove('d-none');
+      startBtn.className = "btn btn-success rounded-3 fw-bold py-2 shadow-sm";
+      startBtn.innerHTML = '<i class="fa-solid fa-play me-2"></i> START TRIP';
+      document.getElementById('mapCard').classList.add('d-none');
+      document.getElementById('resultCard').classList.add('d-none');
+      const heroBanner = document.getElementById('heroBanner');
+      if (heroBanner) heroBanner.classList.remove('d-none');
+      document.getElementById('calculatorCard').classList.remove('d-none');
+      document.getElementById('calculatorCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function initMap(originLatLng, destLatLng, originName, destName) {
+      if (typeof L === 'undefined') return;
+      if (!map) {
+        map = L.map('map').setView(originLatLng, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+      } else {
+        map.invalidateSize();
+        map.setView(originLatLng, 13);
+      }
+
+      if (originMarker) map.removeLayer(originMarker);
+      if (destMarker) map.removeLayer(destMarker);
+      if (userMarker) map.removeLayer(userMarker);
+      if (routeLine) map.removeLayer(routeLine);
+
+      originMarker = L.marker(originLatLng).addTo(map).bindPopup(`<b>Origin:</b> ${escapeHTML(originName)}`).openPopup();
+      destMarker = L.marker(destLatLng).addTo(map).bindPopup(`<b>Destination:</b> ${escapeHTML(destName)}`);
+
+      routeLine = L.polyline([originLatLng, destLatLng], { color: '#0d6efd', weight: 4, opacity: 0.75, dashArray: '8, 8' }).addTo(map);
+      setTimeout(() => {
+        if (map && routeLine) {
+          map.invalidateSize();
+          map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+        }
+      }, 150);
+    }
+
+    function startTripTracking() {
+      const statusBadge = document.getElementById('trackingStatusBadge');
+      statusBadge.className = 'badge bg-success';
+      statusBadge.innerHTML = '<i class="fa-solid fa-satellite-dish fa-spin me-1"></i> Live Tracking...';
+
+      if (watchPositionId) {
+        navigator.geolocation.clearWatch(watchPositionId);
+      }
+
+      if ("geolocation" in navigator) {
+        watchPositionId = navigator.geolocation.watchPosition(
+          (pos) => {
+            updateUserPosition([pos.coords.latitude, pos.coords.longitude]);
+          },
+          () => {
+            console.warn("GPS precision fallback.");
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 5000 }
+        );
+      }
+    }
+
+    function updateUserPosition(latLng) {
+      if (!map || !lastCalculatedTrip || typeof L === 'undefined') return;
+
+      if (!userMarker) {
+        userMarker = L.circleMarker(latLng, {
+          radius: 9,
+          fillColor: "#198754",
+          color: "#ffffff",
+          weight: 3,
+          opacity: 1,
+          fillOpacity: 0.9
+        }).addTo(map).bindPopup("<b>Your Current Position</b>").openPopup();
+      } else {
+        userMarker.setLatLng(latLng);
+      }
+
+      map.panTo(latLng);
+
+      const destLatLng = lastCalculatedTrip.destLatLng;
+      const distanceToDest = L.latLng(latLng).distanceTo(L.latLng(destLatLng));
+
+      if (distanceToDest <= 120 && isTripActive) {
+        handleArrivalTrigger();
+      }
+    }
+
+    function formatDuration(start, end) {
+      const totalSeconds = Math.max(1, Math.floor((end - start) / 1000));
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return mins === 0 ? `${secs}s` : `${mins}m ${secs}s`;
+    }
+
+    function confirmArrivalAndSave() {
+      if (!lastCalculatedTrip) return;
+
+      isTripActive = false;
+
+      const statusBadge = document.getElementById('trackingStatusBadge');
+      if (statusBadge) {
+        statusBadge.className = 'badge bg-primary';
+        statusBadge.innerHTML = '<i class="fa-solid fa-flag-checkered me-1"></i> Arrived';
+      }
+
+      try {
+        let history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+        const exists = history.some(item => item.id === lastCalculatedTrip.id);
+        if (!exists) {
+          const now = new Date();
+          history.unshift({
+            ...lastCalculatedTrip,
+            tripDate: lastCalculatedTrip.tripDate || now.toLocaleDateString('en-US', {
+              month: 'short', day: 'numeric', year: 'numeric'
+            }),
+            arrivedTimestamp: now.toLocaleTimeString('en-US', {
+              hour: 'numeric', minute: '2-digit', hour12: true
+            })
+          });
+          localStorage.setItem('fairfare_trip_history', JSON.stringify(history));
+          renderHistory();
+        }
+      } catch (err) {
+        console.warn('Could not save trip to history:', err);
+      }
+    }
+
+    function handleArrivalTrigger() {
+      if (watchPositionId) navigator.geolocation.clearWatch(watchPositionId);
+      if (!lastCalculatedTrip) return;
+
+      const tripEndTime = new Date();
+      const durationStr = tripStartTime ? formatDuration(tripStartTime, tripEndTime) : '1s';
+      lastCalculatedTrip.duration = durationStr;
+
+      const routeEl = document.getElementById('arrRoute');
+      const durationEl = document.getElementById('arrDuration');
+      const fareEl = document.getElementById('arrFare');
+      const subtextEl = document.getElementById('arrivalModalSubtext');
+
+      if (routeEl) routeEl.textContent = lastCalculatedTrip.route;
+      if (durationEl) durationEl.textContent = durationStr;
+      if (fareEl) fareEl.textContent = `\u20b1${lastCalculatedTrip.totalPaid}`;
+      if (subtextEl) subtextEl.textContent = `You have arrived at ${lastCalculatedTrip.destName}.`;
+
+      confirmArrivalAndSave();
+      returnHomeOnArrival();
+
+      const arrivalModalEl = document.getElementById('arrivalModal');
+      if (arrivalModalEl && typeof bootstrap !== 'undefined') {
+        const arrivalModal = bootstrap.Modal.getOrCreateInstance(arrivalModalEl);
+        arrivalModal.show();
+      }
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('historyListContainer');
+      if (!container) return;
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+      } catch (e) {
+        history = [];
+      }
+
+      if (history.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-4 text-muted">
+            <i class="fa-solid fa-folder-open fs-2 mb-2 d-block"></i>
+            <p class="small mb-0">No saved trip receipts found.</p>
+          </div>`;
+        return;
+      }
+
+      const extractTimeOnly = (stamp) => {
+        if (!stamp || stamp === 'N/A') return 'N/A';
+        const match = String(stamp).match(/\b\d{1,2}:\d{2}\s*(?:AM|PM)\b/i);
+        return match ? match[0].toUpperCase() : stamp;
+      };
+
+      const extractDateFromStamp = (stamp) => {
+        if (!stamp || stamp === 'N/A') return '';
+        const parts = String(stamp).split(',');
+        return parts.length >= 2 ? `${parts[0].trim()}, ${parts[1].trim()}` : '';
+      };
+
+      let html = '';
+      history.forEach(item => {
+        const regPaxCount = item.regPax !== undefined ? item.regPax : item.passengers;
+        const studentPaxCount = item.studentPax || 0;
+        const seniorPaxCount = item.seniorPax || 0;
+        const pwdPaxCount = item.pwdPax || 0;
+        const hasDisc = (studentPaxCount + seniorPaxCount + pwdPaxCount) > 0;
+        const collapseId = `historyDetails_${item.id}`;
+        const tripDateLabel = item.tripDate || extractDateFromStamp(item.departureTimestamp) || extractDateFromStamp(item.arrivedTimestamp);
+        const boardedTime = extractTimeOnly(item.departureTimestamp);
+        const arrivedTime = extractTimeOnly(item.arrivedTimestamp);
+
+        html += `
+          <div class="card history-item shadow-sm mb-3 p-3">
+            <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+              <div class="small text-muted fw-semibold">
+                ${tripDateLabel ? `<i class="fa-regular fa-calendar me-1"></i><span>${escapeHTML(tripDateLabel)}</span>` : '<span>Trip Receipt</span>'}
+              </div>
+              <button class="btn btn-link text-danger btn-sm p-0 border-0 flex-shrink-0" onclick="deleteHistoryItem(${item.id})" aria-label="Delete trip">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+
+            <div class="d-flex align-items-start mb-2">
+              <div class="small flex-grow-1 d-flex align-items-start">
+                <span class="text-muted fw-semibold flex-shrink-0">Route:&nbsp;</span>
+                <strong class="text-dark text-break">${escapeHTML(item.route)}</strong>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small text-muted">Total Paid:</span>
+              <span class="fw-bold text-success fs-5">\u20b1${escapeHTML(item.totalPaid)}</span>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-1 mb-1">
+              <button class="btn btn-link btn-sm p-0 text-decoration-none text-primary fw-semibold small d-inline-flex align-items-center gap-1"
+                      type="button"
+                      id="historyBtn_${item.id}"
+                      aria-expanded="false"
+                      aria-controls="${collapseId}"
+                      onclick="toggleHistoryDetails('${collapseId}', 'historyBtn_${item.id}')">
+                <span>See details</span>
+                <i class="fa-solid fa-chevron-down small" style="font-size: 0.75rem;"></i>
+              </button>
+            </div>
+
+            <div class="d-none mt-2" id="${collapseId}">
+              <div class="bg-light p-2 rounded-3 small breakdown-line" style="font-size: 0.8rem;">
+                <div class="text-muted pb-1 mb-1 border-bottom" style="font-size: 0.75rem;">
+                  <div>Regular: <strong>\u20b1${item.regRate || '14.00'} / pax</strong>${hasDisc ? ` | Discounted: <strong>\u20b1${item.discRate || '11.25'} / pax</strong>` : ''}</div>
+                </div>
+                <div class="mb-1">
+                  ${regPaxCount > 0 ? `<div class="d-flex justify-content-between py-0.5 fw-normal"><span>${regPaxCount}x Regular</span><span>\u20b1${escapeHTML(item.regTotal || item.totalPaid)}</span></div>` : ''}
+                  ${studentPaxCount > 0 ? `<div class="d-flex justify-content-between py-0.5 fw-normal"><span>${studentPaxCount}x Student</span><span>\u20b1${escapeHTML(item.studentTotal)}</span></div>` : ''}
+                  ${seniorPaxCount > 0 ? `<div class="d-flex justify-content-between py-0.5 fw-normal"><span>${seniorPaxCount}x Senior</span><span>\u20b1${escapeHTML(item.seniorTotal)}</span></div>` : ''}
+                  ${pwdPaxCount > 0 ? `<div class="d-flex justify-content-between py-0.5 fw-normal"><span>${pwdPaxCount}x PWD</span><span>\u20b1${escapeHTML(item.pwdTotal)}</span></div>` : ''}
+                </div>
+                <div class="d-flex justify-content-between border-top pt-1 text-muted" style="font-size: 0.76rem;">
+                  <span class="d-inline-flex align-items-center gap-1">
+                    <svg class="trip-meta-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5"/>
+                      <polyline points="12 6.5 12 12 15.8 15.8"/>
+                    </svg>
+                    <span>Boarded: ${escapeHTML(boardedTime)}</span>
+                  </span>
+                  <span class="fw-semibold d-inline-flex align-items-center gap-1">
+                    <svg class="trip-meta-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11.5" cy="13" r="8.5"/>
+                      <line x1="11.5" y1="2" x2="11.5" y2="4.5"/>
+                      <line x1="9" y1="2" x2="14" y2="2"/>
+                      <line x1="17.8" y1="6.7" x2="19.5" y2="5"/>
+                      <line x1="11.5" y1="13" x2="15.2" y2="9.3"/>
+                    </svg>
+                    <span>${escapeHTML(item.duration || 'N/A')}</span>
+                  </span>
+                </div>
+                <div class="mt-1 text-muted" style="font-size: 0.76rem;">
+                  <span class="d-inline-flex align-items-center gap-1">
+                    <svg class="trip-meta-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5"/>
+                      <polyline points="8.5 12.2 11 14.7 15.8 9.8"/>
+                    </svg>
+                    <span>Arrived: ${escapeHTML(arrivedTime)}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function deleteHistoryItem(id) {
+      let history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+      history = history.filter(item => item.id !== id);
+      localStorage.setItem('fairfare_trip_history', JSON.stringify(history));
+      renderHistory();
+    }
+
+    function toggleHistoryDetails(panelId, buttonId) {
+      const panel = document.getElementById(panelId);
+      const btn = document.getElementById(buttonId);
+      if (!panel) return;
+
+      const isHidden = panel.classList.contains('d-none');
+      panel.classList.toggle('d-none', !isHidden);
+
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(isHidden));
+        const chevron = btn.querySelector('.fa-chevron-down, .fa-chevron-up');
+        if (chevron) {
+          chevron.classList.toggle('fa-chevron-down', !isHidden);
+          chevron.classList.toggle('fa-chevron-up', isHidden);
+        }
+      }
+    }
+
+    function promptClearHistory() {
+      const history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+      if (history.length === 0) return;
+
+      const triggerBtn = document.getElementById('clearHistoryTriggerBtn');
+      const confirmBox = document.getElementById('clearHistoryConfirmBox');
+      if (triggerBtn) triggerBtn.classList.add('d-none');
+      if (confirmBox) {
+        confirmBox.classList.remove('d-none');
+        confirmBox.classList.add('d-flex');
+      }
+    }
+
+    function cancelClearHistory() {
+      const triggerBtn = document.getElementById('clearHistoryTriggerBtn');
+      const confirmBox = document.getElementById('clearHistoryConfirmBox');
+      if (triggerBtn) triggerBtn.classList.remove('d-none');
+      if (confirmBox) {
+        confirmBox.classList.add('d-none');
+        confirmBox.classList.remove('d-flex');
+      }
+    }
+
+    function confirmClearHistory() {
+      try {
+        localStorage.removeItem('fairfare_trip_history');
+      } catch (e) {
+        console.warn('Could not clear trip history from storage:', e);
+      }
+      cancelClearHistory();
+      renderHistory();
+      const banner = document.getElementById('clearHistoryBanner');
+      if (banner) {
+        banner.classList.remove('d-none');
+        banner.classList.add('d-flex');
+        if (clearHistoryBannerTimer) clearTimeout(clearHistoryBannerTimer);
+        clearHistoryBannerTimer = setTimeout(() => {
+          banner.classList.add('d-none');
+          banner.classList.remove('d-flex');
+        }, 3000);
+      }
+    }
+
+    function renderReportHistory() {
+      const container = document.getElementById('reportHistoryListContainer');
+      if (!container) return;
+      let reports = JSON.parse(localStorage.getItem('fairfare_report_history') || '[]');
+
+      if (reports.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-4 text-muted">
+            <i class="fa-solid fa-shield-halved fs-2 mb-2 d-block text-secondary"></i>
+            <p class="small mb-0">No filed dispute reports on record.</p>
+          </div>`;
+        return;
+      }
+
+      let html = '';
+      reports.forEach(item => {
+        html += `
+          <div class="card report-item shadow-sm mb-2 p-3">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <strong class="text-dark small">${escapeHTML(item.route)}</strong>
+              <button class="btn btn-link text-danger btn-sm p-0 border-0" onclick="deleteReportItem(${item.id})" aria-label="Delete report">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+            <div class="text-muted small mb-1">
+              <span>Plate/Body: <strong class="text-dark">${escapeHTML(item.plate)}</strong></span> |
+              <span>Legal Fare: <strong class="text-success">\u20b1${escapeHTML(item.totalPaid)}</strong></span>
+            </div>
+            <small class="text-muted" style="font-size: 0.72rem;">Reported: ${escapeHTML(item.timestamp)}</small>
+          </div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function deleteReportItem(id) {
+      let reports = JSON.parse(localStorage.getItem('fairfare_report_history') || '[]');
+      reports = reports.filter(item => item.id !== id);
+      localStorage.setItem('fairfare_report_history', JSON.stringify(reports));
+      renderReportHistory();
+    }
+
+    function clearReportHistory() {
+      try {
+        localStorage.removeItem('fairfare_report_history');
+      } catch (e) {
+        console.warn('Could not clear report history from storage:', e);
+      }
+      renderReportHistory();
+      const banner = document.getElementById('clearReportsBanner');
+      if (banner) {
+        banner.classList.remove('d-none');
+        banner.classList.add('d-flex');
+        if (clearReportsBannerTimer) clearTimeout(clearReportsBannerTimer);
+        clearReportsBannerTimer = setTimeout(() => {
+          banner.classList.add('d-none');
+          banner.classList.remove('d-flex');
+        }, 3000);
+      }
+    }
+
+    function generateMatrixTable() {
+      const tbody = document.getElementById('matrixTableBody');
+      if (!tbody || !cppFare) return;
+      tbody.innerHTML = cppFare.getFareTableHTML();
+    }
+
+    function updateDisputeText() {
+      const textarea = document.getElementById('disputeSummaryText');
+      if (!textarea) return;
+
+      const plateInput = document.getElementById('disputePlate');
+      const plate = (plateInput && plateInput.value.trim()) ? plateInput.value.trim() : 'Not provided';
+
+      let trip = lastCalculatedTrip;
+      if (!trip) {
+        try {
+          const history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+          if (history.length > 0) {
+            trip = history[0];
+          }
+        } catch (err) {
+          console.warn('Could not read saved trip history for dispute letter:', err);
+        }
+      }
+
+      const route = trip ? trip.route : 'Carmona \u2194 Bi\u00f1an PUJ Route';
+      const origin = trip && trip.originName ? trip.originName : 'Carmona';
+      const destination = trip && trip.destName ? trip.destName : 'Bi\u00f1an';
+      const totalFare = trip && trip.totalPaid ? `\u20b1${trip.totalPaid}` : 'Per LTFRB PUJ General Fare Guide (Sept 28, 2026)';
+      const regRate = trip && trip.regRate ? `\u20b1${trip.regRate}` : '\u20b114.00';
+      const discRate = trip && trip.discRate ? `\u20b1${trip.discRate}` : '\u20b111.25';
+
+      const paxParts = [];
+      if (trip) {
+        if (trip.regPax > 0) paxParts.push(`${trip.regPax} Regular (\u20b1${trip.regTotal})`);
+        if (trip.studentPax > 0) paxParts.push(`${trip.studentPax} Student - 20% off (\u20b1${trip.studentTotal})`);
+        if (trip.seniorPax > 0) paxParts.push(`${trip.seniorPax} Senior - 20% off (\u20b1${trip.seniorTotal})`);
+        if (trip.pwdPax > 0) paxParts.push(`${trip.pwdPax} PWD - 20% off (\u20b1${trip.pwdTotal})`);
+      }
+      const passengerSummary = paxParts.length > 0 ? paxParts.join(', ') : 'Commuter fare inquiry';
+      const reportedAt = new Date().toLocaleString('en-US', {
+        month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+      });
+
+      textarea.value =
+`To: LTFRB Public Assistance and Complaints Desk (pacd@ltfrb.gov.ph)
+Date/Time: ${reportedAt}
+
+Dear LTFRB Team,
+
+I am submitting a formal fare complaint regarding a Public Utility Jeepney (PUJ) trip along the ${route} route (Pickup: ${origin} to Drop-off: ${destination}).
+
+Trip & Fare Details:
+- Jeepney Plate / Body Number: ${plate}
+- Passengers: ${passengerSummary}
+- Official Regular Rate: ${regRate} / pax | Discounted Rate (20% Off): ${discRate} / pax
+- Official Computed Fare: ${totalFare}
+
+Nature of Complaint:
+The driver/operator overcharged above the official LTFRB PUJ General Fare Guide (Effective: September 28, 2026 \u2014 New Fare Rate) or refused to honor the mandatory 20% fare discount for qualified Student, Senior Citizen, or PWD passengers.
+
+Please assist in reviewing this report.
+
+Respectfully,
+Commuter (Logged via FairFare)`;
+    }
+
+    function copyTextToClipboard(text) {
+      if (!text) return false;
+      let copied = false;
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+
+      const textarea = document.getElementById('disputeSummaryText');
+      if (textarea) {
+        try {
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          copied = document.execCommand('copy');
+        } catch (err) {
+          console.warn('Fallback clipboard copy failed:', err);
+        }
+      }
+
+      return copied;
+    }
+
+    function copyAndSaveDisputeSummary() {
+      updateDisputeText();
+      const textarea = document.getElementById('disputeSummaryText');
+      const plateInput = document.getElementById('disputePlate');
+      const plate = (plateInput && plateInput.value.trim()) ? plateInput.value.trim() : 'UNSPECIFIED';
+      const summaryText = textarea ? textarea.value : '';
+
+      const activeTrip = lastCalculatedTrip || (() => {
+        try {
+          const history = JSON.parse(localStorage.getItem('fairfare_trip_history') || '[]');
+          return history.length > 0 ? history[0] : null;
+        } catch (e) {
+          return null;
+        }
+      })();
+
+      const reportRecord = {
+        id: Date.now(),
+        route: activeTrip ? activeTrip.route : 'Carmona \u2194 Bi\u00f1an PUJ Route',
+        plate: plate,
+        totalPaid: activeTrip ? activeTrip.totalPaid : '0.00',
+        timestamp: new Date().toLocaleString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+        })
+      };
+
+      try {
+        let reports = JSON.parse(localStorage.getItem('fairfare_report_history') || '[]');
+        reports.unshift(reportRecord);
+        localStorage.setItem('fairfare_report_history', JSON.stringify(reports));
+        renderReportHistory();
+      } catch (err) {
+        console.warn('Could not save dispute report to storage:', err);
+      }
+
+      copyTextToClipboard(summaryText);
+
+      const subject = encodeURIComponent(`PUJ Overcharge / Discount Complaint - ${reportRecord.route} (${plate})`);
+      const body = encodeURIComponent(summaryText);
+      const gmailAppUrl = `googlegmail://co?to=pacd@ltfrb.gov.ph&subject=${subject}&body=${body}`;
+      const gmailWebUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=pacd@ltfrb.gov.ph&su=${subject}&body=${body}`;
+      const mailtoUrl = `mailto:pacd@ltfrb.gov.ph?subject=${subject}&body=${body}`;
+
+      const gmailAppLink = document.getElementById('gmailAppLink');
+      const gmailComposeLink = document.getElementById('gmailComposeLink');
+      const directMailtoLink = document.getElementById('directMailtoLink');
+      if (gmailAppLink) gmailAppLink.href = gmailAppUrl;
+      if (gmailComposeLink) gmailComposeLink.href = gmailWebUrl;
+      if (directMailtoLink) directMailtoLink.href = mailtoUrl;
+
+      const alertBox = document.getElementById('copySuccessAlert');
+      if (alertBox) {
+        alertBox.classList.remove('d-none');
+      }
+
+      const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+      if (isMobileDevice) {
+        let appOpened = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!appOpened && !document.hidden) {
+            window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
+          }
+        }, 900);
+
+        const handleVisibilityChange = () => {
+          if (document.hidden) {
+            appOpened = true;
+            clearTimeout(fallbackTimer);
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+          }
+        };
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        try {
+          window.location.href = gmailAppUrl;
+        } catch (err) {
+          clearTimeout(fallbackTimer);
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+          window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        try {
+          window.open(gmailWebUrl, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+          console.warn('Could not open Gmail Web:', err);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
